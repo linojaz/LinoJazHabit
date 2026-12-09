@@ -1,49 +1,97 @@
+/* Tokens del Lino Jaz Design System + acentos HABIT */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #ffffff;
+  --lino: #ebe6de;
+  --hueso: #f0ede2;
+  --tint: #d6cec1;
+  --piedra: #8b816e;
+  --oliva: #3c4534; /* oliva HABIT */
+  --tierra: #4e3829;
+  --oxido: #80412a;
+  --carbon: #2d2620;
+  --muted: #6e6556;
+  --line: rgba(45, 38, 32, 0.14);
+  --on-dark: #ebe6de;
+  --max: 1240px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html {
-  height: 100%;
-}
-
-html,
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
 body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  background: var(--hueso);
+  color: var(--carbon);
+  font-family: var(--font-text), Georgia, serif;
+  font-size: 16px;
+  line-height: 1.6;
 }
+a { color: var(--oliva); }
+a:hover { color: var(--carbon); }
+img { max-width: 100%; display: block; }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
+h1, h2, h3, .title {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
   margin: 0;
 }
+h1 { font-size: clamp(36px, 5vw, 52px); }
+h2 { font-size: clamp(28px, 3.5vw, 36px); }
+h3 { font-size: 20px; letter-spacing: -0.03em; }
+p { margin: 0; }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+.section { padding-top: 72px; padding-bottom: 72px; }
+.band { background: var(--lino); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.dark { background: var(--oliva); color: var(--hueso); }
+.dark a { color: var(--hueso); }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+.eyebrow {
+  font-family: var(--font-title), sans-serif;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--muted);
 }
+.dark .eyebrow { color: var(--tint); }
+.mark { font-family: var(--font-title), sans-serif; font-weight: 500; letter-spacing: 0.32em; text-transform: uppercase; }
+.lede { font-size: 18px; max-width: 560px; }
+.small { font-size: 13px; color: var(--muted); }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 14px 24px; border: 1px solid var(--oliva); border-radius: 0;
+  background: var(--oliva); color: var(--hueso); text-decoration: none; cursor: pointer;
+  font-family: var(--font-title), sans-serif; font-weight: 700; font-size: 15px;
+}
+.btn:hover { color: var(--hueso); background: var(--carbon); border-color: var(--carbon); }
+.btn-cta { background: var(--oxido); border-color: var(--oxido); }
+.btn-ghost { background: transparent; color: var(--carbon); border-color: var(--carbon); }
+.btn-ghost:hover { background: var(--carbon); color: var(--hueso); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.sheet { background: var(--paper); border: 1px solid var(--line); }
+.sheet-top { border-top: 2px solid var(--carbon); }
+.pad { padding: 24px; }
+.slot {
+  background: var(--tint); color: var(--muted); display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-title), sans-serif; font-size: 13px; text-align: center; padding: 16px;
+}
+.num { font-family: var(--font-title), sans-serif; font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--piedra); }
+.price { font-family: var(--font-title), sans-serif; font-weight: 700; font-size: 20px; }
+
+.choice {
+  font-family: var(--font-title), sans-serif; text-align: left; cursor: pointer;
+  background: var(--paper); color: var(--carbon); border: 1px solid rgba(45, 38, 32, 0.3); border-radius: 0;
+  padding: 14px 16px; min-height: 56px; font-size: 15px;
+}
+.choice[aria-pressed="true"] { background: var(--oliva); color: var(--hueso); border-color: var(--oliva); }
+.choice small { display: block; font-family: var(--font-text), serif; font-size: 13px; margin-top: 4px; opacity: 0.85; }
+
+label.field { display: flex; flex-direction: column; gap: 6px; font-family: var(--font-title), sans-serif; font-size: 13px; font-weight: 600; }
+.input {
+  font-family: var(--font-text), serif; font-size: 16px; padding: 12px; min-height: 48px;
+  border: 1px solid rgba(45, 38, 32, 0.4); border-radius: 0; background: var(--paper); color: var(--carbon);
+}
+:focus-visible { outline: 2px solid var(--oxido); outline-offset: 2px; }
