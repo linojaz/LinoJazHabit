@@ -97,32 +97,25 @@ export default function ProductBuy({ p, crumbs }: { p: StoreProduct; crumbs: Cru
 
   return (
     <div className="pdp">
-      {/* ---------- Columna izquierda: fotos ---------- */}
+      {/* ---------- Columna izquierda: fotos (mosaico en compu, carrusel en celular) ---------- */}
       <div className="pdp-gallery">
-        {count > 1 && (
-          <div className="pdp-thumbs" role="tablist" aria-label="Fotos del producto">
-            {Array.from({ length: count }, (_, v) => (
-              <button key={v} role="tab" aria-selected={view === v} aria-label={`Foto ${v + 1}`} onClick={() => setView(v)}>
-                {photos.length ? <img className="photo" src={photos[v]} alt="" loading="lazy" /> : <ProductArt kind={p.kind} tone={p.tone} color={color} view={v} label="" />}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="pdp-main">
-          <button type="button" className="pdp-zoom" onClick={() => setZoom(true)} aria-label="Ampliar foto">{main}</button>
-          {count > 1 && (
-            <>
-              <button type="button" className="pdp-arrow prev" aria-label="Foto anterior" onClick={() => setView((view - 1 + count) % count)}>‹</button>
-              <button type="button" className="pdp-arrow next" aria-label="Foto siguiente" onClick={() => setView((view + 1) % count)}>›</button>
-              <div className="pdp-dots" aria-hidden="true">{Array.from({ length: count }, (_, v) => <span key={v} className={v === view ? "on" : ""} />)}</div>
-            </>
-          )}
-          <div className="pcard-badges">
-            {out && <span className="badge">Sin stock</span>}
-            {p.cats.includes("navidad") && <span className="badge badge-cta">Navidad</span>}
-          </div>
+        <div className="pdp-media" onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollWidth > el.clientWidth) setView(Math.round(el.scrollLeft / el.clientWidth));
+        }}>
+          {Array.from({ length: count }, (_, v) => (
+            <button key={v} type="button" className="pdp-shot" onClick={() => { setView(v); setZoom(true); }} aria-label={`Ampliar foto ${v + 1}`}>
+              {photos.length
+                ? <img className="photo" src={photos[v]} alt={`${p.name}, foto ${v + 1}`} loading={v ? "lazy" : "eager"} />
+                : <ProductArt kind={p.kind} tone={p.tone} color={color} view={v} label={v ? "" : p.name} />}
+            </button>
+          ))}
         </div>
-        {!photos.length && <p className="small">Ilustración provisoria: este producto no tiene fotos todavía.</p>}
+        {count > 1 && <span className="pdp-counter" aria-hidden="true">{view + 1} / {count}</span>}
+        <div className="pcard-badges">
+          {out && <span className="badge">Sin stock</span>}
+          {p.cats.includes("navidad") && <span className="badge badge-cta">Navidad</span>}
+        </div>
       </div>
 
       {/* ---------- Columna derecha: compra + descripción ---------- */}
@@ -169,7 +162,7 @@ export default function ProductBuy({ p, crumbs }: { p: StoreProduct; crumbs: Cru
         {p.madeToOrder && <p className="notice">Hecho a pedido · {p.madeToOrder}</p>}
         {stock !== null && stock > 0 && stock <= 5 && <p className="notice">¡Quedan {stock === 1 ? "solo 1" : `solo ${stock}`} en stock!</p>}
 
-        <div ref={buyRef} className="stack" style={{ gap: 10 }}>
+        <div ref={buyRef} className="stack pdp-cta" style={{ gap: 8 }}>
           {price > 0 ? (
             <>
               <div className="pdp-buy">
@@ -193,33 +186,55 @@ export default function ProductBuy({ p, crumbs }: { p: StoreProduct; crumbs: Cru
         <ShippingCalc subtotal={price * qty} />
 
         <ul className="pdp-trust">
-          <li><strong>Compra protegida</strong> Pagás con Mercado Pago o transferencia y tus datos están cuidados.</li>
-          <li><strong>Listo para regalar</strong> Llega en caja Lino Jaz con tarjeta.</li>
-          <li><strong>Cambios</strong> Hasta 10 días hábiles desde que lo recibís. <Link href="/pagina/cambios-y-devoluciones">Ver política</Link></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span><strong>Compra protegida</strong>Mercado Pago o transferencia</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13"/><path d="M3 12h18M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg><span><strong>Listo para regalar</strong>Caja Lino Jaz con tarjeta</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg><span><strong>Cambios simples</strong>Hasta 10 días hábiles</span></li>
         </ul>
 
         {/* Descripción al lateral, como en Tiendanube */}
-        <div className="pdp-desc">
-          <h2 className="pdp-h">Descripción</h2>
-          {p.tagline && <p style={{ fontStyle: "italic" }}>{p.tagline}</p>}
-          {p.desc.map((d, i) => <p key={i}>{d}</p>)}
-          {p.details && <ul>{p.details.map((d) => <li key={d}>{d}</li>)}</ul>}
-          {p.care && <p><strong>Cuidados:</strong> {p.care}</p>}
-        </div>
-
-        {p.wholesale && (
-          <details className="acc">
-            <summary>Descuentos por cantidad (mayoristas y empresas)</summary>
-            <table className="mini">
-              <tbody>
-                {PROMOS.wholesale.map((w) => (
-                  <tr key={w.from}><td>Desde {w.from} unidades</td><td><strong>{Math.round(w.off * 100)}% OFF</strong></td></tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="small">Se aplica solo en el carrito. Podés combinar productos y fragancias de aromas y gift sets. No se acumula con otras promociones.</p>
+        <div className="pdp-accs">
+          <details className="acc2" open>
+            <summary>Descripción</summary>
+            <div className="acc2-body">
+              {p.tagline && <p className="pdp-tagline">{p.tagline}</p>}
+              {p.desc.map((d, i) => <p key={i}>{d}</p>)}
+            </div>
           </details>
-        )}
+          {p.details && (
+            <details className="acc2">
+              <summary>Detalles</summary>
+              <ul className="acc2-body">{p.details.map((d) => <li key={d}>{d}</li>)}</ul>
+            </details>
+          )}
+          {p.care && (
+            <details className="acc2">
+              <summary>Cuidados</summary>
+              <div className="acc2-body"><p>{p.care}</p></div>
+            </details>
+          )}
+          <details className="acc2">
+            <summary>Envíos y cambios</summary>
+            <div className="acc2-body">
+              <p>Enviamos a todo el país por Correo Argentino y Andreani. En Córdoba capital coordinamos la entrega a domicilio.</p>
+              <p>Tenés hasta 10 días hábiles desde que lo recibís para cambiarlo. <Link href="/pagina/cambios-y-devoluciones">Ver política</Link></p>
+            </div>
+          </details>
+          {p.wholesale && (
+            <details className="acc2">
+              <summary>Descuentos por cantidad</summary>
+              <div className="acc2-body">
+                <table className="mini">
+                  <tbody>
+                    {PROMOS.wholesale.map((w) => (
+                      <tr key={w.from}><td>Desde {w.from} unidades</td><td><strong>{Math.round(w.off * 100)}% OFF</strong></td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="small">Se aplica solo en el carrito. Podés combinar productos y fragancias de aromas y gift sets. No se acumula con otras promociones.</p>
+              </div>
+            </details>
+          )}
+        </div>
 
         <div className="pdp-share">
           <span className="small">Compartir:</span>

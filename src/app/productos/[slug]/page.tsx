@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return p ? { title: p.name, description: p.desc[0] } : {};
 }
 
-const MAIN_CATS = ["velas-aromaticas", "difusores", "home-sprays", "gift-sets", "textiles", "individuales", "posavasos", "minibandejas", "bandejas-y-canastos", "bases-decorativas", "home", "pedidos-mayoristas"];
+const MAIN_CATS = ["velas-aromaticas", "difusores", "home-sprays", "textiles", "individuales", "posavasos", "minibandejas", "bandejas-y-canastos", "bases-decorativas", "home", "gift-sets", "pedidos-mayoristas"];
 
 export default async function Producto({ params }: { params: Promise<{ slug: string }> }) {
   const p = getStoreProduct((await params).slug);
