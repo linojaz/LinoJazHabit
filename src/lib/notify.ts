@@ -1,12 +1,11 @@
 // Estados del pedido. Cada cambio de estado puede disparar un aviso por WhatsApp desde Lime.
 export const ORDER_STATUSES = [
-  "pendiente_pago", // creado, esperando a Mercado Pago
+  "recibido", // creado, esperando a Mercado Pago
   "pagado", // Mercado Pago aprobó el pago
   "en_preparacion",
-  "enviado",
-  "en_puerta", // el correo avisa que está por llegar
-  "entregado",
-  "encuesta", // pedir opinión después de la entrega
+  "despachado", // con número de seguimiento (Correo Argentino / Andreani)
+  "en_reparto", // solo envío en Córdoba capital
+  "entregado", // Lime manda la encuesta después de este estado
   "cancelado",
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -21,6 +20,7 @@ export async function notifyLime(event: {
   status: OrderStatus;
   phone: string;
   whatsappOptIn: boolean;
+  tracking?: string;
   payload?: Record<string, unknown>;
 }) {
   const url = process.env.LIME_WEBHOOK_URL;
