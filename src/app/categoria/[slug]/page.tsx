@@ -5,8 +5,6 @@ export function generateStaticParams() {
   return CATEGORIES.map((c) => ({ slug: c.slug }));
 }
 
-export const instant = false;
-
 export default async function Categoria({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const cat = CATEGORIES.find((c) => c.slug === slug);

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import ClearCart from "@/components/ClearCart";
+import PagoRef from "@/components/PagoRef";
 
 const STATES = {
   exito: {
@@ -23,23 +25,23 @@ const STATES = {
   },
 } as const;
 
-export const instant = false;
+export function generateStaticParams() {
+  return Object.keys(STATES).map((estado) => ({ estado }));
+}
 
-export default async function Pago({ params, searchParams }: { params: Promise<{ estado: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function Pago({ params }: { params: Promise<{ estado: string }> }) {
   const { estado } = await params;
-  const sp = await searchParams;
   const s = STATES[estado as keyof typeof STATES];
   if (!s) notFound();
-  const ref = sp.external_reference;
   return (
     <section className="wrap section stack" style={{ gap: 18, maxWidth: 760 }}>
       {s.clear && <ClearCart />}
       <span className="eyebrow" style={{ color: estado === "error" ? "var(--oxido)" : "var(--oliva)" }}>
-        {s.eyebrow}{ref ? ` · Pedido ${ref}` : ""}
+        {s.eyebrow}<Suspense fallback={null}><PagoRef part="ref" /></Suspense>
       </span>
       <h1>{s.title}</h1>
       <p>{s.body}</p>
-      {sp.demo && <p className="sheet pad small">Modo demo: Mercado Pago no está conectado todavía, así que no se cobró nada.</p>}
+      <Suspense fallback={null}><PagoRef part="demo" /></Suspense>
       {estado === "exito" && (
         <div className="dark pad stack" style={{ padding: 28, gap: 8 }}>
           <span className="eyebrow">Próximamente</span>

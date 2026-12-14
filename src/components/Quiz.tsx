@@ -1,5 +1,6 @@
 "use client";
 
+import { go } from "@/lib/nav";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,7 +54,7 @@ export default function Quiz() {
   const results = scoreQuiz(answers);
   const order = () => {
     add({ sku: muestrario.sku, aromas: results.map((r) => r.id) });
-    router.push("/carrito");
+    go(router, "/carrito");
   };
 
   return (

@@ -10,8 +10,6 @@ export function generateStaticParams() {
   return Object.keys(PAGES).map((slug) => ({ slug }));
 }
 
-export const instant = false;
-
 export default async function Ayuda({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const page = PAGES[slug];

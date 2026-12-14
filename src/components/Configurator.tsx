@@ -1,5 +1,6 @@
 "use client";
 
+import { go } from "@/lib/nav";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AROMAS, LABEL_MAX, PRODUCTS, formatARS, type Product } from "@/lib/catalog";
@@ -43,7 +44,7 @@ export default function Configurator({ mode, initialType = "air", initialAroma }
 
   const addToCart = () => {
     add({ sku: product.sku, aroma, label: label.trim() || undefined }, qty);
-    router.push("/carrito");
+    go(router, "/carrito");
   };
 
   return (

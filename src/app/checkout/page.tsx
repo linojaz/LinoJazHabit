@@ -1,7 +1,9 @@
 "use client";
 
+import { go } from "@/lib/nav";
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart";
 import { formatARS, getProduct } from "@/lib/catalog";
 
@@ -14,6 +16,7 @@ const DELIVERIES = [
 
 export default function Checkout() {
   const { items } = useCart();
+  const router = useRouter();
   const [delivery, setDelivery] = useState<"correo" | "andreani" | "cordoba">("correo");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,6 +27,11 @@ export default function Checkout() {
     setError(null);
     const f = new FormData(e.currentTarget);
     setSending(true);
+    if (process.env.NEXT_PUBLIC_STATIC_DEMO === "1") {
+      // Prototipo estático: no hay servidor ni cobro.
+      go(router, "/pago/exito/?demo=1&external_reference=DEMO-" + Date.now().toString(36).toUpperCase());
+      return;
+    }
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -39,7 +47,9 @@ export default function Checkout() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "No pudimos iniciar el pago.");
-      window.location.href = data.redirect;
+      // data.redirect es la URL de Mercado Pago (externa) o, en modo demo, la página de pago aprobado.
+      if (String(data.redirect).startsWith("/")) go(router, data.redirect);
+      else window.location.assign(data.redirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos iniciar el pago.");
       setSending(false);
