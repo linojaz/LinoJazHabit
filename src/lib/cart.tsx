@@ -8,12 +8,17 @@ export type CartItem = {
   aroma?: string; // id de aroma (01..06)
   aromas?: string[]; // muestrario: los 3 sugeridos
   label?: string;
+  variant?: Record<string, string>; // tienda: opciones elegidas (Fragancia, Color…)
+  note?: string;
   qty: number;
 };
+
+export const MAX_QTY = 99;
 
 type Cart = {
   items: CartItem[];
   add: (item: Omit<CartItem, "key" | "qty">, qty?: number) => void;
+  lastAdded: number; // marca de tiempo del último agregado (abre el carrito lateral)
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -26,6 +31,7 @@ const STORAGE = "linojaz-cart-v1";
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [lastAdded, setLastAdded] = useState(0);
 
   // El carrito vive en localStorage: se lee después de hidratar para que el HTML del servidor coincida.
   useEffect(() => {
@@ -42,10 +48,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, loaded]);
 
   const add: Cart["add"] = (item, qty = 1) => {
-    const key = [item.sku, item.aroma ?? "", (item.aromas ?? []).join("-"), item.label ?? ""].join("|");
+    const v = item.variant ? Object.entries(item.variant).map(([k, x]) => k + "=" + x).join(";") : "";
+    const key = [item.sku, item.aroma ?? "", (item.aromas ?? []).join("-"), item.label ?? "", v].join("|");
+    setLastAdded(Date.now());
     setItems((prev) => {
       const found = prev.find((i) => i.key === key);
-      if (found) return prev.map((i) => (i.key === key ? { ...i, qty: Math.min(i.qty + qty, 10) } : i));
+      if (found) return prev.map((i) => (i.key === key ? { ...i, qty: Math.min(i.qty + qty, MAX_QTY) } : i));
       return [...prev, { ...item, key, qty }];
     });
   };
@@ -53,7 +61,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const value: Cart = {
     items,
     add,
-    setQty: (key, qty) => setItems((p) => p.map((i) => (i.key === key ? { ...i, qty: Math.max(1, Math.min(qty, 10)) } : i))),
+    lastAdded,
+    setQty: (key, qty) => setItems((p) => p.map((i) => (i.key === key ? { ...i, qty: Math.max(1, Math.min(qty, MAX_QTY)) } : i))),
     remove: (key) => setItems((p) => p.filter((i) => i.key !== key)),
     clear: () => setItems([]),
     count: items.reduce((n, i) => n + i.qty, 0),

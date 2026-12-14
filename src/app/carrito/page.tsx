@@ -1,59 +1,81 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { CartLines, FreeShippingBar } from "@/components/store/CartDrawer";
+import ShippingCalc from "@/components/store/ShippingCalc";
 import { useCart } from "@/lib/cart";
-import { formatARS, getAroma, getProduct } from "@/lib/catalog";
+import { COUPON_KEY, NOTE_KEY, readLS, writeLS } from "@/lib/checkout-state";
+import { computeTotals } from "@/lib/pricing";
+import { COUPONS, formatPrice, PROMOS } from "@/lib/store";
 
 export default function Carrito() {
-  const { items, setQty, remove } = useCart();
-  const sum = items.reduce((n, i) => n + (getProduct(i.sku)?.price ?? 0) * i.qty, 0);
-  const missingPrice = items.some((i) => (getProduct(i.sku)?.price ?? 0) <= 0);
+  const { items } = useCart();
+  const [coupon, setCoupon] = useState("");
+  const [couponMsg, setCouponMsg] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCoupon(readLS(COUPON_KEY));
+    setNote(readLS(NOTE_KEY));
+  }, []);
+
+  const t = computeTotals(items, { coupon });
+  const hasErrors = t.errors.length > 0;
+
+  function applyCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    const code = coupon.trim().toUpperCase();
+    if (!code) return;
+    if (COUPONS[code]) { writeLS(COUPON_KEY, code); setCouponMsg(`Cupón aplicado: ${COUPONS[code].label}`); }
+    else { writeLS(COUPON_KEY, ""); setCouponMsg("Ese cupón no existe o ya venció."); }
+  }
+
+  if (items.length === 0) {
+    return (
+      <section className="wrap section stack" style={{ maxWidth: 720 }}>
+        <h1>tu carrito</h1>
+        <p>Todavía no agregaste nada.</p>
+        <div className="row"><Link className="btn" href="/tienda">Ver productos</Link><Link className="btn btn-ghost" href="/habit/test">Hacé el test de aromas</Link></div>
+      </section>
+    );
+  }
 
   return (
-    <section className="wrap section stack" style={{ gap: 24, maxWidth: 900 }}>
-      <h1>tu carrito</h1>
-      {items.length === 0 && (
-        <div className="stack">
-          <p>Todavía no agregaste nada.</p>
-          <div><Link className="btn" href="/habit/test">Hacé el test de aromas</Link></div>
-        </div>
-      )}
-      {items.map((i) => {
-        const p = getProduct(i.sku);
-        if (!p) return null;
-        const detail = p.line === "muestrario"
-          ? "Aromas " + (i.aromas ?? []).map((id) => `${id} ${getAroma(id)?.name ?? ""}`).join(", ")
-          : `N.º ${i.aroma} ${getAroma(i.aroma ?? "")?.name ?? ""}`;
-        return (
-          <div key={i.key} className="sheet pad row" style={{ gap: 16, justifyContent: "space-between" }}>
-            <div className="stack" style={{ gap: 4, flex: "1 1 260px" }}>
-              <strong className="title" style={{ fontSize: 16 }}>{p.name} {p.size}</strong>
-              <span className="small" style={{ fontSize: 14 }}>{detail}{i.label ? ` · Etiqueta «${i.label}»` : ""}</span>
-            </div>
-            <label className="row small" style={{ gap: 8 }}>
-              Cantidad
-              <input className="input" type="number" min={1} max={10} value={i.qty} onChange={(e) => setQty(i.key, Number(e.target.value))} style={{ width: 72, minHeight: 40, padding: 8 }} />
-            </label>
-            <span className="price" style={{ fontSize: 16 }}>{formatARS(p.price * i.qty)}</span>
-            <button className="btn btn-ghost" style={{ minHeight: 40, padding: "8px 14px", fontSize: 13 }} onClick={() => remove(i.key)}>Quitar</button>
+    <section className="wrap section cart-layout">
+      <div className="stack" style={{ gap: 20 }}>
+        <h1>tu carrito</h1>
+        <FreeShippingBar amount={t.subtotal - t.wholesaleDiscount} />
+        <CartLines />
+        {t.wholesaleUnits > 0 && t.wholesaleOff === 0 && (
+          <p className="notice">Sumando {10 - t.wholesaleUnits} {10 - t.wholesaleUnits === 1 ? "unidad" : "unidades"} más de aromas o gift sets tenés 5% de descuento por cantidad.</p>
+        )}
+        <label className="field">Nota de regalo (opcional)
+          <textarea className="input" rows={3} maxLength={300} value={note} placeholder="La escribimos a mano en una tarjeta." onChange={(e) => { setNote(e.target.value); writeLS(NOTE_KEY, e.target.value); }} />
+        </label>
+      </div>
+
+      <aside className="sheet sheet-top pad stack" style={{ gap: 14, alignSelf: "start" }}>
+        <span className="eyebrow">Resumen</span>
+        <div className="row between"><span>Subtotal</span><span>{formatPrice(t.subtotal)}</span></div>
+        {t.wholesaleDiscount > 0 && <div className="row between"><span>Descuento por cantidad ({Math.round(t.wholesaleOff * 100)}%)</span><span>−{formatPrice(t.wholesaleDiscount)}</span></div>}
+        {t.couponDiscount > 0 && <div className="row between"><span>Cupón {t.coupon}</span><span>−{formatPrice(t.couponDiscount)}</span></div>}
+        <div className="row between title" style={{ fontSize: 20, borderTop: "1px solid var(--line)", paddingTop: 12 }}><span>Total</span><span>{formatPrice(t.total)}</span></div>
+        <span className="small" style={{ fontSize: 14 }}>{formatPrice(computeTotals(items, { coupon, payment: "transferencia" }).total)} con transferencia · {PROMOS.installments} cuotas sin interés de {formatPrice(t.total / PROMOS.installments)}</span>
+        <form onSubmit={applyCoupon} className="stack" style={{ gap: 6 }}>
+          <label htmlFor="cupon" className="title" style={{ fontSize: 14 }}>Cupón de descuento</label>
+          <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+            <input id="cupon" className="input" style={{ flex: 1, minWidth: 0, textTransform: "uppercase" }} value={coupon} onChange={(e) => { setCoupon(e.target.value); setCouponMsg(""); }} />
+            <button className="btn btn-ghost" type="submit">Aplicar</button>
           </div>
-        );
-      })}
-      {items.length > 0 && (
-        <div className="stack" style={{ borderTop: "2px solid var(--carbon)", paddingTop: 16 }}>
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <span className="title" style={{ fontSize: 18 }}>Subtotal</span>
-            <span className="price">{formatARS(sum)}</span>
-          </div>
-          {missingPrice && <p className="small" role="status">Hay productos sin precio definido: todavía no se pueden pagar.</p>}
-          <div className="row" style={{ justifyContent: "flex-end" }}>
-            <Link href="/habit" className="btn btn-ghost">Seguir comprando</Link>
-            {missingPrice
-              ? <button className="btn" disabled>Continuar</button>
-              : <Link href="/checkout" className="btn">Continuar</Link>}
-          </div>
-        </div>
-      )}
+          {couponMsg && <span className="small" role="status">{couponMsg}</span>}
+        </form>
+        <ShippingCalc subtotal={t.subtotal - t.wholesaleDiscount} compact />
+        {hasErrors && <p role="alert" className="small" style={{ color: "var(--oxido)" }}>{t.errors[0]}</p>}
+        {hasErrors ? <button className="btn btn-cta" disabled>Iniciar compra</button> : <Link className="btn btn-cta" href="/checkout">Iniciar compra</Link>}
+        <Link className="btn btn-ghost" href="/tienda">Seguir comprando</Link>
+      </aside>
     </section>
   );
 }

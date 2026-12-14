@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { buildLines, total, type OrderItemInput } from "@/lib/order";
+import { buildOrder, describe, type OrderItemInput } from "@/lib/order";
 import { createPreference, mpConfigured } from "@/lib/mercadopago";
+import { SHIPPING_METHODS } from "@/lib/store";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: Request) {
-  let body: { items?: OrderItemInput[]; buyer?: Record<string, unknown> };
+  let body: { items?: OrderItemInput[]; buyer?: Record<string, unknown>; payment?: string; coupon?: string; note?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
   }
 
-  const { lines, errors } = buildLines(body.items ?? []);
+  const payment = body.payment === "transferencia" ? "transferencia" : "mercadopago";
+  const { totals, mpItems, errors } = buildOrder(body.items ?? [], { payment, coupon: String(body.coupon ?? "").slice(0, 40) });
   if (errors.length) return NextResponse.json({ error: errors[0] }, { status: 400 });
 
   const b = body.buyer ?? {};
@@ -23,6 +25,7 @@ export async function POST(req: Request) {
   if (!name || !EMAIL.test(email) || !phone) {
     return NextResponse.json({ error: "Revisá tu nombre, email y celular." }, { status: 400 });
   }
+  const shipping = SHIPPING_METHODS.find((m) => m.id === b.shipping)?.id ?? "correo-domicilio";
 
   const orderId = "LJ-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
   const siteUrl = process.env.SITE_URL ?? new URL(req.url).origin;
@@ -30,27 +33,26 @@ export async function POST(req: Request) {
   // TODO: guardar el pedido en la base de datos (estado "pendiente") antes de redirigir.
   const metadata = {
     order_id: orderId,
-    delivery: ["correo", "andreani", "cordoba"].includes(String(b.delivery)) ? String(b.delivery) : "correo",
+    shipping,
     zip: String(b.zip ?? "").slice(0, 10),
     address: String(b.address ?? "").slice(0, 200),
     phone,
     whatsapp_opt_in: b.whatsappOptIn === true,
-    lines: lines.map((l) => `${l.qty}× ${l.description}`).join(" | ").slice(0, 900),
+    gift_note: String(body.note ?? "").slice(0, 300),
+    lines: describe(totals).slice(0, 900),
   };
 
+  if (payment === "transferencia") {
+    // TODO: mostrar CBU/alias reales y mandar el mail con los datos de la transferencia.
+    return NextResponse.json({ redirect: `/pago/pendiente?transferencia=1&external_reference=${orderId}`, orderId, total: totals.total });
+  }
   if (!mpConfigured()) {
     // Modo demo: sin credenciales de Mercado Pago no se cobra nada.
-    return NextResponse.json({ redirect: `/pago/exito?demo=1&external_reference=${orderId}`, orderId, total: total(lines) });
+    return NextResponse.json({ redirect: `/pago/exito?demo=1&external_reference=${orderId}`, orderId, total: totals.total });
   }
 
   try {
-    const redirect = await createPreference({
-      orderId,
-      items: lines.map((l) => ({ id: l.sku, title: l.title, description: l.description, quantity: l.qty, unit_price: l.unitPrice })),
-      payer: { name, email },
-      siteUrl,
-      metadata,
-    });
+    const redirect = await createPreference({ orderId, items: mpItems, payer: { name, email }, siteUrl, metadata });
     return NextResponse.json({ redirect, orderId });
   } catch (err) {
     console.error("[checkout]", err);

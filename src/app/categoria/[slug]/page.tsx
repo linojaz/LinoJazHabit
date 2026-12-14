@@ -1,20 +1,19 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CATEGORIES } from "@/lib/categories";
+import CategoryView from "@/components/store/CategoryView";
+import { CATEGORIES, getCategory } from "@/lib/store";
 
 export function generateStaticParams() {
-  return CATEGORIES.map((c) => ({ slug: c.slug }));
+  return CATEGORIES.filter((c) => c.slug !== "tienda").map((c) => ({ slug: c.slug }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const c = getCategory((await params).slug);
+  return c ? { title: c.name } : {};
 }
 
 export default async function Categoria({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const cat = CATEGORIES.find((c) => c.slug === slug);
-  if (!cat) notFound();
-  return (
-    <section className="wrap section stack" style={{ gap: 24 }}>
-      <span className="eyebrow">Lino Jaz</span>
-      <h1>{cat.name.toLowerCase()}</h1>
-      <p className="lede">{cat.line}</p>
-      <div className="sheet pad small">Los productos de esta categoría se cargan en el próximo paso.</div>
-    </section>
-  );
+  const cat = getCategory((await params).slug);
+  if (!cat || cat.slug === "tienda") notFound();
+  return <CategoryView cat={cat} />;
 }

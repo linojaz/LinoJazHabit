@@ -12,9 +12,9 @@ const STATES = {
     clear: true,
   },
   pendiente: {
-    eyebrow: "Pago pendiente",
-    title: "estamos esperando la confirmación",
-    body: "Mercado Pago todavía está procesando tu pago. Te avisamos por mail apenas se acredite.",
+    eyebrow: "Pedido recibido",
+    title: "estamos esperando el pago",
+    body: "Cuando se acredite el pago te avisamos por mail y por WhatsApp, y empezamos a preparar tu pedido.",
     clear: true,
   },
   error: {
@@ -49,7 +49,7 @@ export default async function Pago({ params }: { params: Promise<{ estado: strin
         </div>
       )}
       <div className="row">
-        {estado === "error" ? <Link className="btn" href="/checkout">Reintentar el pago</Link> : <Link className="btn" href="/habit">Volver a HABIT.</Link>}
+        {estado === "error" ? <Link className="btn" href="/checkout">Reintentar el pago</Link> : <><Link className="btn" href="/tienda">Seguir comprando</Link><Link className="btn btn-ghost" href="/cuenta">Ver mis pedidos</Link></>}
       </div>
     </section>
   );

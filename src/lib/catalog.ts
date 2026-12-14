@@ -3,14 +3,15 @@
 
 export type Aroma = { id: string; name: string; notes: string };
 
-// Nombres 02–06: ejemplos de la biblioteca anterior. A definir.
+// Biblioteca HABIT = los 6 aromas que ya vende Lino Jaz (SUPUESTO: confirmar con Carolina).
+// Notas de Wanama y Bouquet Cher: a completar.
 export const AROMAS: Aroma[] = [
-  { id: "01", name: "CLARITY", notes: "Bergamota y té blanco" },
-  { id: "02", name: "SILENCIO", notes: "Algodón y té verde" },
-  { id: "03", name: "AIRE", notes: "Lavanda y eucalipto" },
-  { id: "04", name: "ORIGEN", notes: "Cedro, salvia y vetiver" },
-  { id: "05", name: "CARÁCTER", notes: "Almizcle y sándalo" },
-  { id: "06", name: "REFUGIO", notes: "Vainilla, ámbar y sándalo" },
+  { id: "01", name: "VERBENA", notes: "Fresca · cítrica" },
+  { id: "02", name: "FLORES BLANCAS", notes: "Floral · limpia · luminosa" },
+  { id: "03", name: "GARDENIA", notes: "Floral · fresca" },
+  { id: "04", name: "WANAMA", notes: "Notas a completar" },
+  { id: "05", name: "BOUQUET CHER", notes: "Notas a completar" },
+  { id: "06", name: "VAINILLA & COCO", notes: "Dulce · cremosa · cálida" },
 ];
 
 export type Product = {
