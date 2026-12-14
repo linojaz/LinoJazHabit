@@ -77,7 +77,9 @@ export default function Checkout() {
           </div>
         </fieldset>
 
-        <label className="field">Dirección de entrega<input className="input" name="address" required autoComplete="street-address" /></label>
+        {delivery === "cordoba"
+          ? <p className="small" style={{ fontSize: 14 }}>Te pedimos la dirección y la franja horaria por WhatsApp.</p>
+          : <label className="field">Dirección de entrega<input className="input" name="address" required autoComplete="street-address" /></label>}
 
         <label className="row" style={{ gap: 10, alignItems: "flex-start", fontSize: 14 }}>
           <input type="checkbox" name="whatsapp" style={{ width: 20, height: 20, marginTop: 2, accentColor: "var(--oliva)" }} />
