@@ -21,5 +21,6 @@ npm run dev
 ## Pendiente
 - Base de datos de pedidos y panel para cargar productos y stock.
 - Precio del muestrario, aromas finales, costo de envío.
-- Mail de confirmación, alta en Lime para el aviso por WhatsApp.
+- Mail de confirmación. Avisos por WhatsApp vía Lime en cada estado (preparación, envío, en puerta, encuesta) y aviso de recompra: ver `src/lib/notify.ts`.
+- El envío del refill se cobra aparte.
 - Facturación electrónica (ARCA), políticas y formulario de arrepentimiento.
