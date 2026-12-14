@@ -28,7 +28,7 @@ for root, _, files in os.walk(os.path.join(dst, "nx")):
             open(fp, "w", encoding="utf-8").write(s)
 
 NAV = """<script>(function(){var R=new URL(%s,location.href);
-window.TURBOPACK_CHUNK_BASE_PATH=new URL("nx/",R).href;
+window.TURBOPACK_CHUNK_BASE_PATH=%s+"nx/";
 function rel(p){var m=p.match(/^\\/([^?#]*)(\\?[^#]*)?(#.*)?$/);if(!m)return p;
 var path=m[1];if(path&&!path.endsWith("/"))path+="/";return new URL(path+"index.html"+(m[2]||"")+(m[3]||""),R).href}
 window.__ljGo=function(p){location.href=rel(p)};
@@ -47,12 +47,17 @@ for root, _, files in os.walk(dst):
         s = s.replace("/_next/", "/nx/")
         # el payload RSC (self.__next_f) se deja intacto: cambiarle el largo rompe la hidratación
         parts = re.split(r'(<script>self\.__next_f\.push.*?</script>)', s, flags=re.S)
-        for i in range(0, len(parts), 2):
-            parts[i] = parts[i].replace('"/nx/', '"' + pre + "nx/")
+        for i in range(len(parts)):
+            if i % 2:
+                parts[i] = parts[i].replace('\\"/nx/', '\\"' + pre + "nx/")
+            else:
+                parts[i] = parts[i].replace('"/nx/', '"' + pre + "nx/")
         s = "".join(parts)
         # enlaces internos: guardamos la ruta original en data-lj y ponemos una relativa en href
         def fix(m):
             h = m.group(1)
+            if "favicon" in h:
+                return 'href="%sfavicon.ico"' % pre
             if h.startswith(("//", "/nx/")):
                 return m.group(0)
             mm = re.match(r"^/([^?#]*)(\?[^#]*)?(#.*)?$", h)
@@ -64,6 +69,8 @@ for root, _, files in os.walk(dst):
         for i in range(0, len(parts), 2):
             parts[i] = re.sub(r'href="(/[^"]*)"', fix, parts[i])
         s = "".join(parts)
-        s = s.replace("<head>", "<head>" + NAV % ('"%s"' % pre), 1)
+        s = s.replace("<head>", "<head>" + NAV % ((('"%s"' % pre),) * 2), 1)
+        if root == dst and f == "index.html":
+            s = s.replace("</title>", '</title><meta name="claude:search" content="Prototipo de la tienda online de Lino Jaz con su línea de aromas HABIT. Se recorre el test de aromas, la elección de envase, los refills, el carrito y un checkout de prueba sin cobro. Tonos lino y oliva, tipografía simple, sin fotos todavía.">', 1)
         open(fp, "w", encoding="utf-8").write(s)
 print("listo:", dst)
