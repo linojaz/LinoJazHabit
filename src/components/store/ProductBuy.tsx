@@ -7,6 +7,7 @@ import ShippingCalc from "./ShippingCalc";
 import { useCart } from "@/lib/cart";
 import { formatPrice, PROMOS, variantPrice, variantStock, type StoreProduct } from "@/lib/store";
 import { go } from "@/lib/nav";
+import { productPhotos } from "@/lib/photos";
 import { useRouter } from "next/navigation";
 
 export default function ProductBuy({ p }: { p: StoreProduct }) {
@@ -19,6 +20,7 @@ export default function ProductBuy({ p }: { p: StoreProduct }) {
   const [added, setAdded] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const photos = productPhotos(p.id);
   const price = variantPrice(p, sel);
   const stock = variantStock(p, sel);
   const out = stock === 0;
@@ -46,15 +48,32 @@ export default function ProductBuy({ p }: { p: StoreProduct }) {
   return (
     <div className="pdp">
       <div className="pdp-gallery">
-        <div className="pdp-main"><ProductArt kind={p.kind} tone={p.tone} color={color} label={p.name} view={view} /></div>
-        <div className="pdp-thumbs" role="tablist" aria-label="Fotos del producto">
-          {[0, 1, 2].map((v) => (
-            <button key={v} role="tab" aria-selected={view === v} aria-label={`Foto ${v + 1}`} onClick={() => setView(v)}>
-              <ProductArt kind={p.kind} tone={p.tone} color={color} view={v} label="" />
-            </button>
-          ))}
-        </div>
-        <p className="small">Ilustración provisoria: las fotos se migran desde la tienda actual.</p>
+        {photos.length ? (
+          <>
+            <div className="pdp-main"><img className="photo" src={photos[Math.min(view, photos.length - 1)]} alt={`${p.name}, foto ${view + 1}`} /></div>
+            {photos.length > 1 && (
+              <div className="pdp-thumbs" role="tablist" aria-label="Fotos del producto">
+                {photos.map((src, v) => (
+                  <button key={src} role="tab" aria-selected={view === v} aria-label={`Foto ${v + 1}`} onClick={() => setView(v)}>
+                    <img className="photo" src={src} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="pdp-main"><ProductArt kind={p.kind} tone={p.tone} color={color} label={p.name} view={view} /></div>
+            <div className="pdp-thumbs" role="tablist" aria-label="Fotos del producto">
+              {[0, 1, 2].map((v) => (
+                <button key={v} role="tab" aria-selected={view === v} aria-label={`Foto ${v + 1}`} onClick={() => setView(v)}>
+                  <ProductArt kind={p.kind} tone={p.tone} color={color} view={v} label="" />
+                </button>
+              ))}
+            </div>
+            <p className="small">Ilustración provisoria: este producto no tiene fotos todavía.</p>
+          </>
+        )}
       </div>
 
       <div className="pdp-info stack" style={{ gap: 18 }}>

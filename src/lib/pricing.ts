@@ -1,3 +1,4 @@
+import { productPhotos } from "./photos";
 // Precios del carrito: se usa igual en el navegador (para mostrar) y en el servidor (para cobrar).
 import { getAroma, getProduct, LABEL_MAX } from "./catalog";
 import { COUPONS, getStoreProduct, isValidSelection, PROMOS, variantPrice, variantStock, wholesaleOff } from "./store";
@@ -21,6 +22,7 @@ export type PricedLine = {
   href?: string;
   kind?: string;
   tone?: string;
+  img?: string;
   error?: string;
 };
 
@@ -28,14 +30,14 @@ export type Payment = "mercadopago" | "transferencia";
 
 export function priceItem(it: PricedInput): PricedLine {
   const qty = Math.floor(Number(it?.qty));
-  const base = { sku: String(it?.sku), qty, wholesale: false, unitPrice: 0, title: "", detail: "" };
+  const base = { sku: String(it?.sku), qty, wholesale: false, unitPrice: 0, title: "", detail: "", img: undefined as string | undefined };
   if (!(qty >= 1 && qty <= 99)) return { ...base, title: "Producto", error: "Cantidad inválida." };
 
   // Productos de la tienda Lino Jaz
   const sp = getStoreProduct(String(it.sku));
   if (sp) {
     const sel = it.variant ?? {};
-    const line = { ...base, title: sp.name, href: `/productos/${sp.slug}`, kind: sp.kind, tone: sp.tone, wholesale: !!sp.wholesale };
+    const line = { ...base, title: sp.name, href: `/productos/${sp.slug}`, kind: sp.kind, tone: sp.tone, img: productPhotos(sp.id)[0], wholesale: !!sp.wholesale };
     if (!isValidSelection(sp, sel)) return { ...line, error: `Elegí las opciones de ${sp.name}.` };
     const unit = variantPrice(sp, sel);
     if (unit <= 0) return { ...line, error: `${sp.name} es a consultar.` };

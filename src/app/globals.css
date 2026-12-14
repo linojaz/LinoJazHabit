@@ -267,3 +267,14 @@ table.mini td + td { text-align: right; }
 .dark .btn-light { color: var(--carbon); }
 .dark .btn-light:hover { color: var(--carbon); }
 @media (max-width: 600px) { .cookies { font-size: 13px; padding: 10px 12px; } }
+
+/* Fotos reales de producto */
+img.photo { display: block; width: 100%; height: 100%; object-fit: cover; background: #f3f1ec; }
+.pcard-img img.photo { position: absolute; inset: 0; transition: opacity .35s, transform .4s; }
+.pcard-img .photo-alt { opacity: 0; }
+.pcard:hover .pcard-img .photo-alt { opacity: 1; }
+.pcard:hover .pcard-img img.photo { transform: scale(1.03); }
+.pdp-main { overflow: hidden; }
+.pdp-thumbs { flex-wrap: wrap; }
+.line-img img.photo { width: 72px; height: 72px; }
+.hero-art, .tile-img { overflow: hidden; }

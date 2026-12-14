@@ -1,14 +1,15 @@
 import Link from "next/link";
 import ProductArt from "@/components/ProductArt";
+import { asset } from "@/lib/photos";
 import ProductCard from "@/components/store/ProductCard";
 import { AROMA_LIBRARY, formatPrice, getStoreProduct, inCategory, PROMOS } from "@/lib/store";
 
 const TILES = [
-  { slug: "aromas", name: "Aromas", line: "Velas de soja, difusores y home sprays", kind: "vela", tone: "#e9e2d3" },
-  { slug: "gift-sets", name: "Gift sets", line: "Listos para regalar", kind: "set", tone: "#e6dccd" },
-  { slug: "textiles", name: "Textiles", line: "Mantas Piano Piano", kind: "manta", tone: "#cfc6b8", color: "#a08d7a" },
-  { slug: "cesteria-nordica", name: "Cestería nórdica", line: "Para la mesa y el orden", kind: "cesta", tone: "#d8cdbd", color: "#5a4030" },
-  { slug: "home", name: "Home", line: "Objetos hechos a mano en Córdoba", kind: "cuadro", tone: "#ece8e0" },
+  { slug: "aromas", name: "Aromas", line: "Velas de soja, difusores y home sprays", kind: "vela", tone: "#e9e2d3", img: "/fotos/367376357-3.webp" },
+  { slug: "gift-sets", name: "Gift sets", line: "Listos para regalar", kind: "set", tone: "#e6dccd", img: "/fotos/375341727-4.webp" },
+  { slug: "textiles", name: "Textiles", line: "Mantas Piano Piano", kind: "manta", tone: "#cfc6b8", color: "#a08d7a", img: "/fotos/367437785-2.webp" },
+  { slug: "cesteria-nordica", name: "Cestería nórdica", line: "Para la mesa y el orden", kind: "cesta", tone: "#d8cdbd", color: "#5a4030", img: "/fotos/383368269-2.webp" },
+  { slug: "home", name: "Home", line: "Objetos hechos a mano en Córdoba", kind: "cuadro", tone: "#ece8e0", img: "/fotos/367446688-1.webp" },
 ];
 
 const PERKS = [
@@ -34,7 +35,7 @@ export default function Home() {
               <Link className="btn btn-ghost" href="/habit/test">Encontrá tu aroma</Link>
             </div>
           </div>
-          <div className="hero-art"><ProductArt kind="vela" tone="#d6cec1" label="Vela aromática Lino Jaz" view={1} /></div>
+          <div className="hero-art"><img className="photo" src={asset("/fotos/367367968-2.webp")} alt="Vela aromática Armonía encendida" /></div>
         </div>
       </section>
 
@@ -49,7 +50,7 @@ export default function Home() {
         <div className="tiles">
           {TILES.map((c) => (
             <Link key={c.slug} href={`/categoria/${c.slug}`} className="tile">
-              <div className="tile-img"><ProductArt kind={c.kind} tone={c.tone} color={c.color} label="" /></div>
+              <div className="tile-img"><img className="photo" src={asset(c.img)} alt="" loading="lazy" /></div>
               <strong className="title" style={{ fontSize: 18 }}>{c.name.toLowerCase()}</strong>
               <span className="small">{c.line}</span>
             </Link>
@@ -64,7 +65,7 @@ export default function Home() {
 
       <section className="navidad">
         <div className="wrap hero-grid" style={{ paddingTop: 56, paddingBottom: 56 }}>
-          <div className="hero-art"><ProductArt kind="vela" tone="#2f3a2a" label={navidad.name} view={2} /></div>
+          <div className="hero-art"><img className="photo" src={asset("/fotos/386831266-1.webp")} alt={navidad.name} loading="lazy" /></div>
           <div className="stack" style={{ gap: 16 }}>
             <span className="eyebrow" style={{ color: "var(--tint)" }}>Edición limitada · Navidad 2026</span>
             <h2 style={{ fontSize: "clamp(32px, 4vw, 48px)" }}>vela 00:00, un deseo a medianoche</h2>

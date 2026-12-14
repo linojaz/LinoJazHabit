@@ -27,7 +27,7 @@ export function CartLines({ editable = true }: { editable?: boolean }) {
         const l = t.lines[i];
         return (
           <li key={it.key}>
-            <div className="line-img"><ProductArt kind={l.kind} tone={l.tone} label="" /></div>
+            <div className="line-img">{l.img ? <img className="photo" src={l.img} alt="" loading="lazy" /> : <ProductArt kind={l.kind} tone={l.tone} label="" />}</div>
             <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
               {l.href ? <Link href={l.href} className="title" style={{ fontSize: 15, color: "var(--carbon)", textDecoration: "none" }}>{l.title}</Link> : <span className="title" style={{ fontSize: 15 }}>{l.title}</span>}
               {l.detail && <span className="small">{l.detail}</span>}

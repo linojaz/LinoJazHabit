@@ -1,15 +1,22 @@
 import Link from "next/link";
 import ProductArt, { swatch } from "@/components/ProductArt";
+import { productPhotos } from "@/lib/photos";
 import { formatPrice, hasStock, minPrice, PROMOS, type StoreProduct } from "@/lib/store";
 
 export default function ProductCard({ p }: { p: StoreProduct }) {
   const price = minPrice(p);
   const colors = p.options.find((o) => /color|textil/i.test(o.name))?.values.map(swatch).filter(Boolean) as string[] | undefined;
   const out = !hasStock(p);
+  const photos = productPhotos(p.id);
   return (
     <Link href={`/productos/${p.slug}`} className="pcard">
       <div className="pcard-img">
-        <ProductArt kind={p.kind} tone={p.tone} color={colors?.[0]} label={p.name} />
+        {photos.length ? (
+          <>
+            <img className="photo" src={photos[0]} alt={p.name} loading="lazy" />
+            {photos[1] && <img className="photo photo-alt" src={photos[1]} alt="" loading="lazy" aria-hidden="true" />}
+          </>
+        ) : <ProductArt kind={p.kind} tone={p.tone} color={colors?.[0]} label={p.name} />}
         <div className="pcard-badges">
           {out && <span className="badge">Sin stock</span>}
           {p.madeToOrder && <span className="badge">A pedido</span>}
