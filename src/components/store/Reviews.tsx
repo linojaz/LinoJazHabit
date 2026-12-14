@@ -42,7 +42,7 @@ export default function Reviews({ productId }: { productId: string }) {
       </div>
       {list.length > 0
         ? <p><span className="stars" aria-label={`${avg.toFixed(1)} de 5`}>{"★".repeat(Math.round(avg))}{"☆".repeat(5 - Math.round(avg))}</span> {avg.toFixed(1)} · {list.length} {list.length === 1 ? "opinión" : "opiniones"}</p>
-        : <p className="small" style={{ fontSize: 14 }}>Todavía no hay opiniones de este producto. Las reseñas de la tienda actual se migran junto con las fotos.</p>}
+        : <p className="small" style={{ fontSize: 14 }}>Todavía no hay opiniones de este producto. Las reseñas de tu tienda actual se suman cuando migremos los datos.</p>}
       {open && (
         <form onSubmit={submit} className="sheet pad stack" style={{ gap: 12, maxWidth: 560 }}>
           <div className="row" role="radiogroup" aria-label="Puntaje" style={{ gap: 4 }}>

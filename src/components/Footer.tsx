@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CONTACT, igLink, waLink } from "@/lib/contact";
 import Extras from "@/components/store/Extras";
 
 const COLS = [
@@ -25,8 +26,9 @@ export default function Footer() {
         ))}
         <div className="stack" style={{ gap: 9 }}>
           <span className="eyebrow">Seguinos</span>
-          <Link href="/pagina/contacto">Instagram</Link>
-          <Link href="/pagina/contacto">WhatsApp</Link>
+          <a href={igLink} target="_blank" rel="noreferrer">Instagram</a>
+          <a href={waLink()} target="_blank" rel="noreferrer">WhatsApp {CONTACT.phone}</a>
+          <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
           <Link href="/cuenta">Mi cuenta</Link>
         </div>
       </div>

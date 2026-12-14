@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CONTACT, igLink, waLink } from "@/lib/contact";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ContactForm from "@/components/store/ContactForm";
@@ -114,7 +115,12 @@ const PAGES: Record<string, Page> = {
     lede: "Escribinos y te respondemos a la brevedad.",
     body: (
       <>
-        <p>Córdoba, Argentina. WhatsApp, teléfono, email e Instagram: <em>a completar con los datos de Lino Jaz</em>.</p>
+        <ul>
+          <li>WhatsApp y teléfono: <a href={waLink()} target="_blank" rel="noreferrer">{CONTACT.phone}</a></li>
+          <li>Email: <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></li>
+          <li>Instagram: <a href={igLink} target="_blank" rel="noreferrer">@{CONTACT.instagram}</a></li>
+          <li>{CONTACT.city}</li>
+        </ul>
         <ContactForm kind="contacto" />
       </>
     ),
