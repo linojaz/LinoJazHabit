@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   // TODO: guardar el pedido en la base de datos (estado "pendiente") antes de redirigir.
   const metadata = {
     order_id: orderId,
-    delivery: b.delivery === "retiro" ? "retiro" : "envio",
+    delivery: ["correo", "andreani", "cordoba"].includes(String(b.delivery)) ? String(b.delivery) : "correo",
     zip: String(b.zip ?? "").slice(0, 10),
     address: String(b.address ?? "").slice(0, 200),
     phone,

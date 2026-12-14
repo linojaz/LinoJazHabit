@@ -5,9 +5,16 @@ import Link from "next/link";
 import { useCart } from "@/lib/cart";
 import { formatARS, getProduct } from "@/lib/catalog";
 
+// Mismas opciones que la tienda de Tiendanube. TODO: costos y cotizador de cada una.
+const DELIVERIES = [
+  { id: "correo", label: "Correo Argentino", note: "A domicilio o sucursal · costo a definir" },
+  { id: "andreani", label: "Andreani", note: "A domicilio o sucursal · costo a definir" },
+  { id: "cordoba", label: "Envío en Córdoba capital", note: "A domicilio en la ciudad · costo a definir" },
+] as const;
+
 export default function Checkout() {
   const { items } = useCart();
-  const [delivery, setDelivery] = useState<"envio" | "retiro">("envio");
+  const [delivery, setDelivery] = useState<"correo" | "andreani" | "cordoba">("correo");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sum = items.reduce((n, i) => n + (getProduct(i.sku)?.price ?? 0) * i.qty, 0);
@@ -61,19 +68,16 @@ export default function Checkout() {
 
         <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
           <legend className="title" style={{ fontSize: 13, marginBottom: 10 }}>¿Cómo lo recibís?</legend>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
-            <button type="button" className="choice" aria-pressed={delivery === "envio"} onClick={() => setDelivery("envio")}>
-              <strong>Envío a domicilio</strong><small>Costo según código postal (a definir)</small>
-            </button>
-            <button type="button" className="choice" aria-pressed={delivery === "retiro"} onClick={() => setDelivery("retiro")}>
-              <strong>Retiro en Córdoba</strong><small>Sin cargo · punto a confirmar</small>
-            </button>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
+            {DELIVERIES.map((d) => (
+              <button key={d.id} type="button" className="choice" aria-pressed={delivery === d.id} onClick={() => setDelivery(d.id)}>
+                <strong>{d.label}</strong><small>{d.note}</small>
+              </button>
+            ))}
           </div>
         </fieldset>
 
-        {delivery === "envio" && (
-          <label className="field">Dirección de entrega<input className="input" name="address" required autoComplete="street-address" /></label>
-        )}
+        <label className="field">Dirección de entrega<input className="input" name="address" required autoComplete="street-address" /></label>
 
         <label className="row" style={{ gap: 10, alignItems: "flex-start", fontSize: 14 }}>
           <input type="checkbox" name="whatsapp" style={{ width: 20, height: 20, marginTop: 2, accentColor: "var(--oliva)" }} />
@@ -99,7 +103,7 @@ export default function Checkout() {
           ) : null;
         })}
         <div className="row" style={{ justifyContent: "space-between", fontSize: 14 }}>
-          <span>Envío</span><span>{delivery === "retiro" ? "Sin cargo" : "A definir"}</span>
+          <span>Envío ({DELIVERIES.find((d) => d.id === delivery)?.label})</span><span>Se cobra aparte</span>
         </div>
         <div className="row title" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line)", paddingTop: 12, fontSize: 18 }}>
           <span>Total</span><span>{formatARS(sum)}</span>
