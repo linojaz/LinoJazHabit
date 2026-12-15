@@ -4,7 +4,7 @@ import Extras from "@/components/store/Extras";
 
 const COLS = [
   { title: "Tienda", links: [["/tienda", "Toda la tienda"], ["/categoria/aromas", "Aromas"], ["/categoria/gift-sets", "Gift sets"], ["/categoria/textiles", "Textiles"], ["/categoria/cesteria-nordica", "Cestería nórdica"], ["/categoria/home", "Home"], ["/habit", "HABIT."]] },
-  { title: "Info", links: [["/pagina/nosotras", "Nosotras"], ["/pagina/guia-de-aromas", "Guía de aromas"], ["/pagina/como-comprar", "Cómo comprar"], ["/pagina/envios", "Envíos"], ["/pagina/cambios-y-devoluciones", "Cambios y devoluciones"], ["/pagina/mayoristas", "Mayoristas"], ["/pagina/contacto", "Contacto"]] },
+  { title: "Info", links: [["/pagina/nosotras", "Nosotras"], ["/pagina/guia-de-aromas", "Guía de aromas"], ["/pagina/como-comprar", "Cómo comprar"], ["/pagina/envios", "Envíos"], ["/pagina/cambios-y-devoluciones", "Cambios y devoluciones"], ["/pagina/mayoristas", "Mayoristas"], ["/pagina/contacto", "Contacto"], ["/ritual", "Tu ritual (QR de la caja)"]] },
 ];
 const PAYS = ["Visa", "Mastercard", "Amex", "Naranja", "Cabal", "Maestro", "Mercado Pago", "Transferencia", "Pago Fácil", "Rapipago"];
 const SHIPS = ["Correo Argentino", "Andreani", "Envío en Córdoba"];

@@ -77,10 +77,11 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
           </div>
         ) : (
           <>
-            <FreeShippingBar amount={t.subtotal - t.wholesaleDiscount} />
+            <FreeShippingBar amount={t.subtotal - t.wholesaleDiscount - t.ritualDiscount} />
             <div style={{ overflowY: "auto", flex: 1 }}><CartLines /></div>
             <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
               {t.wholesaleDiscount > 0 && <div className="row between"><span>Descuento por cantidad ({Math.round(t.wholesaleOff * 100)}%)</span><span>−{formatPrice(t.wholesaleDiscount)}</span></div>}
+              {t.ritualDiscount > 0 && <div className="row between"><span>Ritual completo{t.ritualSets > 1 ? ` ×${t.ritualSets}` : ""} (10%)</span><span>−{formatPrice(t.ritualDiscount)}</span></div>}
               <div className="row between title" style={{ fontSize: 18 }}><span>Subtotal</span><span>{formatPrice(t.total)}</span></div>
               <span className="small">O {formatPrice(computeTotals(items, { payment: "transferencia" }).total)} pagando con transferencia</span>
               <Link className="btn btn-cta" href="/checkout" onClick={onClose}>Iniciar compra</Link>

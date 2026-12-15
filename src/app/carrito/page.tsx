@@ -46,7 +46,7 @@ export default function Carrito() {
     <section className="wrap section cart-layout">
       <div className="stack" style={{ gap: 20 }}>
         <h1>tu carrito</h1>
-        <FreeShippingBar amount={t.subtotal - t.wholesaleDiscount} />
+        <FreeShippingBar amount={t.subtotal - t.wholesaleDiscount - t.ritualDiscount} />
         <CartLines />
         {t.wholesaleUnits > 0 && t.wholesaleOff === 0 && (
           <p className="notice">Sumando {10 - t.wholesaleUnits} {10 - t.wholesaleUnits === 1 ? "unidad" : "unidades"} más de aromas o gift sets tenés 5% de descuento por cantidad.</p>
@@ -60,6 +60,7 @@ export default function Carrito() {
         <span className="eyebrow">Resumen</span>
         <div className="row between"><span>Subtotal</span><span>{formatPrice(t.subtotal)}</span></div>
         {t.wholesaleDiscount > 0 && <div className="row between"><span>Descuento por cantidad ({Math.round(t.wholesaleOff * 100)}%)</span><span>−{formatPrice(t.wholesaleDiscount)}</span></div>}
+        {t.ritualDiscount > 0 && <div className="row between"><span>Ritual completo{t.ritualSets > 1 ? ` ×${t.ritualSets}` : ""} (10%)</span><span>−{formatPrice(t.ritualDiscount)}</span></div>}
         {t.couponDiscount > 0 && <div className="row between"><span>Cupón {t.coupon}</span><span>−{formatPrice(t.couponDiscount)}</span></div>}
         <div className="row between title" style={{ fontSize: 20, borderTop: "1px solid var(--line)", paddingTop: 12 }}><span>Total</span><span>{formatPrice(t.total)}</span></div>
         <span className="small" style={{ fontSize: 14 }}>{formatPrice(computeTotals(items, { coupon, payment: "transferencia" }).total)} con transferencia · {PROMOS.installments} cuotas sin interés de {formatPrice(t.total / PROMOS.installments)}</span>

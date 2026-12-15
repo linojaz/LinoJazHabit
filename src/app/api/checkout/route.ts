@@ -7,7 +7,7 @@ import { SHIPPING_METHODS } from "@/lib/store";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: Request) {
-  let body: { items?: OrderItemInput[]; buyer?: Record<string, unknown>; payment?: string; coupon?: string; note?: string };
+  let body: { items?: OrderItemInput[]; buyer?: Record<string, unknown>; payment?: string; coupon?: string; note?: string; gift?: Record<string, unknown> };
   try {
     body = await req.json();
   } catch {
@@ -39,6 +39,10 @@ export async function POST(req: Request) {
     phone,
     whatsapp_opt_in: b.whatsappOptIn === true,
     gift_note: String(body.note ?? "").slice(0, 300),
+    gift_to: String(body.gift?.to ?? "").slice(0, 120),
+    gift_phone: String(body.gift?.phone ?? "").slice(0, 40),
+    gift_date: String(body.gift?.date ?? "").slice(0, 10),
+    gift_hide_prices: body.gift?.hidePrices === true,
     lines: describe(totals).slice(0, 900),
   };
 

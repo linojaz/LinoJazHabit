@@ -1,0 +1,8 @@
+# Lino Jaz
+
+> Tienda de Córdoba, Argentina: velas aromáticas de soja, difusores, home sprays, gift sets, mantas y cestería nórdica. Línea HABIT: muestrario de aromas y recargas.
+
+- Catálogo completo con precios en pesos, stock y fotos: /catalogo.json
+- Envíos a todo el país (Correo Argentino, Andreani) y entrega en Córdoba capital.
+- Pagos: Mercado Pago (3 cuotas sin interés) y transferencia con 10% de descuento.
+- Contacto: WhatsApp +54 351 879 7578 · administracion@linojaz.com · Instagram @linojaz

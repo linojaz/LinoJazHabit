@@ -1,7 +1,7 @@
 import { productPhotos } from "./photos";
 // Precios del carrito: se usa igual en el navegador (para mostrar) y en el servidor (para cobrar).
 import { getAroma, getProduct, LABEL_MAX } from "./catalog";
-import { COUPONS, getStoreProduct, isValidSelection, PROMOS, variantPrice, variantStock, wholesaleOff } from "./store";
+import { COUPONS, getStoreProduct, isValidSelection, PROMOS, RITUAL_GROUPS, variantPrice, variantStock, wholesaleOff } from "./store";
 
 export type PricedInput = {
   sku: string;
@@ -77,6 +77,8 @@ export type Totals = {
   wholesaleUnits: number;
   wholesaleOff: number; // 0..0.2
   wholesaleDiscount: number;
+  ritualDiscount: number;
+  ritualSets: number;
   transferDiscount: number;
   couponDiscount: number;
   coupon?: string;
@@ -93,14 +95,24 @@ export function computeTotals(items: PricedInput[], opts: { payment?: Payment; c
   const wholesaleBase = lines.filter((l) => l.wholesale).reduce((n, l) => n + l.unitPrice * l.qty, 0);
   const wholesaleDiscount = Math.round(wholesaleBase * off);
   // Los descuentos mayoristas no se acumulan con otras promociones.
-  const promoBase = off > 0 ? subtotal - wholesaleBase : subtotal;
+  const promoBase0 = off > 0 ? subtotal - wholesaleBase : subtotal;
+  // "Completá el ritual": por cada trío aroma + spray + base, 10% OFF en esas 3 piezas (las más baratas de cada grupo).
+  // No se suma al descuento mayorista.
+  const units = (kinds: readonly string[]) => lines
+    .filter((l) => !l.error && l.href?.startsWith("/productos/") && kinds.includes(String(l.kind)) && !(off > 0 && l.wholesale))
+    .flatMap((l) => Array.from({ length: l.qty }, () => l.unitPrice))
+    .sort((a, b) => a - b);
+  const g = [units(RITUAL_GROUPS.aroma), units(RITUAL_GROUPS.spray), units(RITUAL_GROUPS.base)];
+  const ritualSets = Math.min(...g.map((x) => x.length));
+  const ritualDiscount = Math.round(g.reduce((n, x) => n + x.slice(0, ritualSets).reduce((a, b) => a + b, 0), 0) * PROMOS.ritualOff);
+  const promoBase = promoBase0 - ritualDiscount;
   const code = (opts.coupon ?? "").trim().toUpperCase();
   const c = code ? COUPONS[code] : undefined;
   const couponDiscount = c ? Math.round(promoBase * c.off) : 0;
   const transferDiscount = opts.payment === "transferencia" ? Math.round((promoBase - couponDiscount) * PROMOS.transferOff) : 0;
-  const total = subtotal - wholesaleDiscount - couponDiscount - transferDiscount;
+  const total = subtotal - wholesaleDiscount - ritualDiscount - couponDiscount - transferDiscount;
   return {
-    lines, errors, subtotal, wholesaleUnits, wholesaleOff: off, wholesaleDiscount, transferDiscount, couponDiscount,
-    coupon: c ? code : undefined, freeShipping: subtotal - wholesaleDiscount >= PROMOS.freeShippingFrom, total,
+    lines, errors, subtotal, wholesaleUnits, wholesaleOff: off, wholesaleDiscount, ritualDiscount, ritualSets, transferDiscount, couponDiscount,
+    coupon: c ? code : undefined, freeShipping: subtotal - wholesaleDiscount - ritualDiscount >= PROMOS.freeShippingFrom, total,
   };
 }

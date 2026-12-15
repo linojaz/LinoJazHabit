@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import ProductBuy from "@/components/store/ProductBuy";
 import ProductCard from "@/components/store/ProductCard";
 import Reviews from "@/components/store/Reviews";
+import RitualBundle from "@/components/store/RitualBundle";
 import { CrossSell, RecentlyViewed } from "@/components/store/ProductExtras";
 import { waLink } from "@/lib/contact";
-import { breadcrumb, formatPrice, getStoreProduct, PRODUCTS, PROMOS } from "@/lib/store";
+import { productPhotos } from "@/lib/photos";
+import { breadcrumb, formatPrice, getStoreProduct, hasStock, minPrice, PRODUCTS, PROMOS } from "@/lib/store";
 
 export function generateStaticParams() {
   return PRODUCTS.map((p) => ({ slug: p.slug }));
@@ -36,9 +38,18 @@ export default async function Producto({ params }: { params: Promise<{ slug: str
   const isAroma = p.cats.includes("aromas") || p.kind === "set";
   return (
     <>
+      {/* Datos estructurados: permiten que buscadores y asistentes de IA lean precio, stock y fotos */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.id, brand: { "@type": "Brand", name: "Lino Jaz" },
+        description: [p.tagline, ...p.desc].filter(Boolean).join(" "), image: productPhotos(p.id),
+        category: crumbs.map((c) => c.name).join(" > "),
+        ...(minPrice(p) > 0 ? { offers: { "@type": "Offer", priceCurrency: "ARS", price: minPrice(p), availability: hasStock(p) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: `/productos/${p.slug}` } } : {}),
+      }).replace(/</g, "\\u003c") }} />
       <section className="wrap pdp-wrap">
         <ProductBuy p={p} crumbs={crumbs} />
       </section>
+
+      <RitualBundle p={p} />
 
       <section className="band">
         <div className="wrap trustbar">

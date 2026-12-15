@@ -1,17 +1,35 @@
 "use client";
 
 import { go } from "@/lib/nav";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart";
 import { CartLines } from "@/components/store/CartDrawer";
 import { isCordobaCapital, shippingOptions, ZIP_KEY } from "@/components/store/ShippingCalc";
-import { COUPON_KEY, NOTE_KEY, readLS, saveOrder, USER_KEY, writeLS } from "@/lib/checkout-state";
+import { ABANDON_KEY, COUPON_KEY, DRAFT_KEY, NOTE_KEY, readLS, saveOrder, USER_KEY, writeLS } from "@/lib/checkout-state";
 import { computeTotals, type Payment } from "@/lib/pricing";
 import { formatPrice, PROMOS, type ShippingId } from "@/lib/store";
 
 const PROVINCIAS = ["Buenos Aires", "CABA", "Catamarca", "Chaco", "Chubut", "Córdoba", "Corrientes", "Entre Ríos", "Formosa", "Jujuy", "La Pampa", "La Rioja", "Mendoza", "Misiones", "Neuquén", "Río Negro", "Salta", "San Juan", "San Luis", "Santa Cruz", "Santa Fe", "Santiago del Estero", "Tierra del Fuego", "Tucumán"];
+
+/** Provincia (y ciudad, cuando es obvia) a partir del código postal. Aproximado: el cliente puede corregirlo. */
+function guessFromZip(zip: string): { province?: string; city?: string } {
+  const n = Number(zip.replace(/\D/g, "").slice(0, 4));
+  if (!n) return {};
+  if (n >= 5000 && n <= 5025) return { province: "Córdoba", city: "Córdoba" };
+  if (n >= 1000 && n <= 1499) return { province: "CABA", city: "Ciudad Autónoma de Buenos Aires" };
+  const ranges: [number, number, string][] = [
+    [1500, 1999, "Buenos Aires"], [6000, 8199, "Buenos Aires"], [2000, 2999, "Santa Fe"], [3000, 3099, "Santa Fe"], [3100, 3299, "Entre Ríos"],
+    [3300, 3399, "Misiones"], [3400, 3499, "Corrientes"], [3500, 3599, "Chaco"], [3600, 3699, "Formosa"], [4000, 4199, "Tucumán"],
+    [4200, 4399, "Santiago del Estero"], [4400, 4599, "Salta"], [4600, 4699, "Jujuy"], [4700, 4799, "Catamarca"], [5000, 5299, "Córdoba"],
+    [5300, 5399, "La Rioja"], [5400, 5499, "San Juan"], [5500, 5699, "Mendoza"], [5700, 5799, "San Luis"], [5800, 5999, "Córdoba"],
+    [8200, 8299, "La Pampa"], [8300, 8399, "Neuquén"], [8400, 8599, "Río Negro"], [9000, 9199, "Chubut"], [9200, 9399, "Chubut"],
+    [9400, 9499, "Santa Cruz"], [9410, 9420, "Tierra del Fuego"],
+  ];
+  const hit = ranges.filter(([a, b]) => n >= a && n <= b).pop();
+  return hit ? { province: hit[2] } : {};
+}
 
 function demoId() {
   return "DEMO-" + Date.now().toString(36).toUpperCase();
@@ -28,6 +46,9 @@ export default function Checkout() {
   const [user, setUser] = useState<{ name?: string; email?: string; phone?: string }>({});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gift, setGift] = useState(false);
+  const [editData, setEditData] = useState(false);
+  const paid = useRef(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -35,7 +56,29 @@ export default function Checkout() {
     setCoupon(readLS(COUPON_KEY));
     setNote(readLS(NOTE_KEY));
     try { setUser(JSON.parse(readLS(USER_KEY, "{}"))); } catch {}
+    if (readLS(NOTE_KEY)) setGift(true);
+    // Si se va sin pagar, queda marcado para el recordatorio de carrito (en la tienda real lo manda Lime por WhatsApp).
+    const mark = () => { if (!paid.current) writeLS(ABANDON_KEY, String(Date.now())); };
+    addEventListener("pagehide", mark);
+    return () => { removeEventListener("pagehide", mark); mark(); };
   }, []);
+
+  /** Guarda los datos de contacto apenas se completan, para poder recordarle el carrito si no termina. */
+  function saveDraft(form: HTMLFormElement | null) {
+    if (!form) return;
+    const f = new FormData(form);
+    const draft = { name: String(f.get("name") ?? ""), email: String(f.get("email") ?? ""), phone: String(f.get("phone") ?? ""), at: Date.now() };
+    if (!draft.phone && !draft.email) return;
+    writeLS(DRAFT_KEY, JSON.stringify(draft));
+    if (process.env.NEXT_PUBLIC_STATIC_DEMO !== "1" && draft.phone && f.get("whatsapp") === "on") {
+      fetch("/api/carrito-abandonado", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...draft, items: items.map(({ sku, variant, qty }) => ({ sku, variant, qty })) }),
+      }).catch(() => {});
+    }
+  }
+  const guess = guessFromZip(zip);
+  const savedUser = !!(user.name && user.email && user.phone) && !editData;
 
   const t = computeTotals(items, { payment, coupon });
   const zipOk = zip.replace(/\D/g, "").length === 4;
@@ -50,7 +93,13 @@ export default function Checkout() {
     const f = new FormData(e.currentTarget);
     const address = cordoba ? "" : [f.get("street"), f.get("number"), f.get("floor"), f.get("city"), f.get("province")].filter(Boolean).join(", ");
     setSending(true);
+    paid.current = true;
     writeLS(ZIP_KEY, zip);
+    writeLS(ABANDON_KEY, "");
+    writeLS(USER_KEY, JSON.stringify({ name: f.get("name"), email: f.get("email"), phone: f.get("phone") }));
+    const giftData = gift ? {
+      to: String(f.get("giftTo") ?? ""), phone: String(f.get("giftPhone") ?? ""), note, hidePrices: f.get("hidePrices") === "on", date: String(f.get("giftDate") ?? ""),
+    } : undefined;
     const record = (id: string) => saveOrder({
       id, date: new Date().toLocaleDateString("es-AR"), total: t.total, payment: payment === "transferencia" ? "Transferencia" : "Mercado Pago",
       items: t.lines.map((l) => `${l.qty}× ${l.title}`).join(", "), status: payment === "transferencia" ? "Esperando transferencia" : "Pago aprobado (demo)",
@@ -70,7 +119,7 @@ export default function Checkout() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           items: items.map(({ sku, aroma, aromas, label, variant, qty }) => ({ sku, aroma, aromas, label, variant, qty })),
-          payment, coupon, note,
+          payment, coupon, note: gift ? note : "", gift: giftData,
           buyer: {
             name: f.get("name"), email: f.get("email"), phone: f.get("phone"), dni: f.get("dni"),
             zip, address, shipping, whatsappOptIn: f.get("whatsapp") === "on",
@@ -85,6 +134,7 @@ export default function Checkout() {
       else window.location.assign(data.redirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos iniciar el pago.");
+      paid.current = false;
       setSending(false);
     }
   }
@@ -100,17 +150,32 @@ export default function Checkout() {
 
   return (
     <section className="wrap section cart-layout">
-      <form onSubmit={submit} className="stack" style={{ gap: 28 }}>
-        <h1>finalizar compra</h1>
+      <form onSubmit={submit} onBlur={(e) => saveDraft(e.currentTarget)} className="stack" style={{ gap: 28 }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <h1>finalizar compra</h1>
+          <p className="small" style={{ fontSize: 14 }}>Todo en una sola página · Pago seguro con Mercado Pago · {PROMOS.installments} cuotas sin interés</p>
+        </div>
+
+        <details className="co-mini">
+          <summary><span>Ver tu pedido ({items.reduce((n, i) => n + i.qty, 0)})</span><strong>{formatPrice(t.total)}</strong></summary>
+          <CartLines editable={false} />
+        </details>
 
         <fieldset className="step">
           <legend><span className="stepn">1</span> Tus datos</legend>
-          <div className="fgrid">
+          {savedUser && (
+            <div className="co-saved">
+              <span><strong>Hola {String(user.name).split(" ")[0]}</strong>, usamos los datos de tu última compra: {user.email} · {user.phone}</span>
+              <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Cambiar</button>
+            </div>
+          )}
+          <div className="fgrid" hidden={savedUser}>
             <label className="field">Email<input className="input" name="email" type="email" required autoComplete="email" defaultValue={user.email} /></label>
             <label className="field">Nombre y apellido<input className="input" name="name" required autoComplete="name" defaultValue={user.name} /></label>
             <label className="field">Celular (WhatsApp)<input className="input" name="phone" type="tel" required autoComplete="tel" placeholder="351 000 0000" defaultValue={user.phone} /></label>
-            <label className="field">DNI o CUIT<input className="input" name="dni" inputMode="numeric" required /></label>
+            <label className="field">DNI o CUIT<input className="input" name="dni" inputMode="numeric" required={!savedUser} /></label>
           </div>
+          {!savedUser && <p className="small">Si no terminás la compra, te guardamos el carrito y te lo recordamos por WhatsApp.</p>}
         </fieldset>
 
         <fieldset className="step">
@@ -136,9 +201,9 @@ export default function Checkout() {
               <label className="field">Calle<input className="input" name="street" required autoComplete="address-line1" /></label>
               <label className="field">Número<input className="input" name="number" required /></label>
               <label className="field">Piso y depto (opcional)<input className="input" name="floor" /></label>
-              <label className="field">Ciudad<input className="input" name="city" required autoComplete="address-level2" /></label>
+              <label className="field">Ciudad<input key={`c${zip}`} className="input" name="city" required autoComplete="address-level2" defaultValue={guess.city} /></label>
               <label className="field">Provincia
-                <select className="input select" name="province" required defaultValue={isCordobaCapital(zip) ? "Córdoba" : ""}>
+                <select key={`p${zip}`} className="input select" name="province" required defaultValue={guess.province ?? ""}>
                   <option value="" disabled>Elegí</option>
                   {PROVINCIAS.map((p) => <option key={p}>{p}</option>)}
                 </select>
@@ -150,7 +215,30 @@ export default function Checkout() {
         </fieldset>
 
         <fieldset className="step">
-          <legend><span className="stepn">3</span> Pago</legend>
+          <legend><span className="stepn">3</span> ¿Es para regalar?</legend>
+          <label className="switch">
+            <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
+            <span>Sí, es un regalo</span>
+          </label>
+          {gift && (
+            <div className="fgrid">
+              <label className="field">¿Para quién es?<input className="input" name="giftTo" placeholder="Nombre de quien lo recibe" required /></label>
+              <label className="field">Su celular (opcional)<input className="input" name="giftPhone" type="tel" placeholder="Para coordinar la entrega" /></label>
+              <label className="field" style={{ gridColumn: "1 / -1" }}>Mensaje para la tarjeta
+                <textarea className="input" rows={3} maxLength={300} value={note} onChange={(e) => { setNote(e.target.value); writeLS(NOTE_KEY, e.target.value); }} placeholder="Escribí tu dedicatoria. La imprimimos en la tarjeta Lino Jaz." />
+                <span className="small">{note.length}/300</span>
+              </label>
+              <label className="field">¿Para cuándo lo querés?<input className="input" name="giftDate" type="date" /></label>
+              <label className="row" style={{ gap: 10, fontSize: 14, alignSelf: "end", minHeight: 48 }}>
+                <input type="checkbox" name="hidePrices" defaultChecked style={{ width: 20, height: 20, accentColor: "var(--oliva)" }} />
+                No incluir precios en el paquete
+              </label>
+            </div>
+          )}
+        </fieldset>
+
+        <fieldset className="step">
+          <legend><span className="stepn">4</span> Pago</legend>
           <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="Medio de pago">
             <label className="radio-card">
               <input type="radio" name="payment" checked={payment === "mercadopago"} onChange={() => setPayment("mercadopago")} />
@@ -183,11 +271,17 @@ export default function Checkout() {
         <CartLines editable={false} />
         <div className="row between"><span>Subtotal</span><span>{formatPrice(t.subtotal)}</span></div>
         {t.wholesaleDiscount > 0 && <div className="row between"><span>Descuento por cantidad</span><span>−{formatPrice(t.wholesaleDiscount)}</span></div>}
+        {t.ritualDiscount > 0 && <div className="row between"><span>Ritual completo{t.ritualSets > 1 ? ` ×${t.ritualSets}` : ""} (10%)</span><span>−{formatPrice(t.ritualDiscount)}</span></div>}
         {t.couponDiscount > 0 && <div className="row between"><span>Cupón {t.coupon}</span><span>−{formatPrice(t.couponDiscount)}</span></div>}
         {t.transferDiscount > 0 && <div className="row between"><span>10% transferencia</span><span>−{formatPrice(t.transferDiscount)}</span></div>}
         <div className="row between"><span>Envío</span><span>{t.freeShipping ? "Gratis" : shipping === "cordoba" ? "A coordinar" : shipping ? "Se cobra aparte" : "—"}</span></div>
         <div className="row between title" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, fontSize: 20 }}><span>Total</span><span>{formatPrice(t.total)}</span></div>
-        {note && <p className="small">Nota de regalo: «{note}»</p>}
+        {gift && note && <p className="small">Tarjeta de regalo: «{note}»</p>}
+        <ul className="co-trust small">
+          <li>Pago protegido por Mercado Pago</li>
+          <li>Cambios hasta 10 días hábiles</li>
+          <li>Te avisamos cada paso por WhatsApp</li>
+        </ul>
       </aside>
     </section>
   );

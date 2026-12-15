@@ -7,6 +7,7 @@ export const ORDER_STATUSES = [
   "despachado", // Correo Argentino / Andreani, con número de seguimiento
   "hoy_sale", // Córdoba capital, con franja horaria
   "cancelado",
+  "carrito_abandonado", // dejó el checkout sin pagar: Lime espera 1 h y le escribe con el link del carrito
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 

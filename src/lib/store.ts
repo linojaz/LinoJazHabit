@@ -327,7 +327,15 @@ export const PROMOS = {
     { from: 20, off: 0.1 },
     { from: 10, off: 0.05 },
   ],
+  // "Completá el ritual" (SUPUESTO a confirmar por Carolina): aroma (vela o difusor) + home spray + bandeja o base = 10% OFF en esas 3 piezas.
+  ritualOff: 0.1,
 };
+
+export const RITUAL_GROUPS = {
+  aroma: ["vela", "difusor"],
+  spray: ["spray"],
+  base: ["bandeja", "yeso"],
+} as const;
 
 // Cupones: se cargan desde el panel (pendiente). Vacío = ningún código es válido todavía.
 export const COUPONS: Record<string, { off: number; label: string }> = {};

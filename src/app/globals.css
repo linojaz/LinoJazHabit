@@ -368,3 +368,44 @@ ul.acc2-body { padding-left: 18px; gap: 4px; }
 .pcard:hover .quick, .quick:focus-visible { opacity: 1; transform: none; }
 .pcard-badges { z-index: 2; pointer-events: none; }
 @media (hover: none) { .quick { display: none; } }
+
+/* Completá el ritual */
+.ritual { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2.2fr) minmax(200px, .9fr); gap: 32px; align-items: center; background: var(--paper); border: 1px solid var(--line); padding: 28px; }
+.ritual-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.ritual-item { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ritual-plus { position: absolute; left: -22px; top: 54px; font-family: var(--font-title), sans-serif; font-size: 22px; color: var(--muted); }
+.ritual-img { display: block; aspect-ratio: 1 / 1; background: #fff; overflow: hidden; }
+.ritual-name { font-size: 14px; color: var(--carbon); text-decoration: none; line-height: 1.25; }
+.ritual-select { min-height: 38px; font-size: 13px; padding: 6px 28px 6px 8px; }
+.ritual-total { display: flex; flex-direction: column; gap: 6px; }
+.ritual-total .btn { margin-top: 8px; width: 100%; }
+@media (max-width: 900px) { .ritual { grid-template-columns: minmax(0, 1fr); padding: 20px; } .ritual-items { gap: 18px; } .ritual-plus { left: -14px; } }
+
+/* Checkout */
+.co-mini { display: none; border: 1px solid var(--line); background: var(--paper); padding: 0 16px; }
+.co-mini summary { list-style: none; min-height: 52px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-family: var(--font-title), sans-serif; font-size: 15px; }
+.co-mini summary::-webkit-details-marker { display: none; }
+.co-mini[open] { padding-bottom: 12px; }
+.co-saved { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--lino); padding: 14px 16px; font-size: 15px; }
+.switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; font-family: var(--font-title), sans-serif; font-weight: 600; }
+.switch input { appearance: none; width: 44px; height: 26px; background: var(--tint); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: var(--paper); transition: transform .2s; }
+.switch input:checked { background: var(--oliva); }
+.switch input:checked::after { transform: translateX(18px); }
+.co-trust { list-style: none; padding: 12px 0 0; margin: 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.co-trust li::before { content: "✓  "; color: var(--oliva); font-weight: 700; }
+.remind { position: fixed; left: 16px; bottom: 16px; z-index: 70; display: flex; align-items: center; gap: 16px; background: var(--paper); border: 1px solid var(--carbon); padding: 14px 44px 14px 16px; max-width: min(520px, calc(100vw - 32px)); }
+.remind-x { position: absolute; top: 4px; right: 6px; width: 32px; height: 32px; border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--carbon); }
+@media (max-width: 900px) { .co-mini { display: block; } .remind { left: 8px; right: 8px; bottom: 84px; flex-wrap: wrap; } }
+
+/* Página del QR (ritual) */
+.ritual-hero { background: var(--lino); }
+.ritual-steps { margin: 0; padding-left: 22px; display: grid; gap: 14px; font-size: 17px; max-width: 760px; }
+.counter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.counter-btn { min-height: 64px; font-size: 18px; align-self: flex-start; padding-left: 32px; padding-right: 32px; }
+.counter-num { font-family: var(--font-title), sans-serif; font-size: 20px; }
+.counter-num strong { font-size: 56px; letter-spacing: -0.04em; }
+.qrcard { display: flex; align-items: center; gap: 28px; background: var(--hueso); border: 1px solid var(--carbon); padding: 28px; max-width: 560px; }
+.qrcard-qr { width: 132px; height: 132px; flex: none; }
+.qrcard-qr svg { width: 100%; height: 100%; }
+@media (max-width: 900px) { .counter { grid-template-columns: minmax(0, 1fr); gap: 24px; } .qrcard { flex-direction: column; align-items: flex-start; } }

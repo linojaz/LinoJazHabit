@@ -9,7 +9,7 @@ shutil.rmtree(dst, ignore_errors=True)
 shutil.copytree(src, dst)
 for root, dirs, files in os.walk(dst):
     for f in files:
-        if f.endswith(".txt"):
+        if f.endswith(".txt") and f != "llms.txt":
             os.remove(os.path.join(root, f))
 for d in ("_not-found", "404"):
     shutil.rmtree(os.path.join(dst, d), ignore_errors=True)
