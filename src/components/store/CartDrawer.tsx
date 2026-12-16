@@ -6,6 +6,7 @@ import ProductArt from "@/components/ProductArt";
 import { useCart } from "@/lib/cart";
 import { computeTotals } from "@/lib/pricing";
 import { formatPrice, PROMOS } from "@/lib/store";
+import { whatsappCart } from "@/lib/cart-link";
 
 export function FreeShippingBar({ amount }: { amount: number }) {
   const pct = Math.min(100, (amount / PROMOS.freeShippingFrom) * 100);
@@ -85,7 +86,10 @@ export default function CartDrawer({ open, onClose }: { open: boolean; onClose: 
               <div className="row between title" style={{ fontSize: 18 }}><span>Subtotal</span><span>{formatPrice(t.total)}</span></div>
               <span className="small">O {formatPrice(computeTotals(items, { payment: "transferencia" }).total)} pagando con transferencia</span>
               <Link className="btn btn-cta" href="/checkout" onClick={onClose}>Iniciar compra</Link>
-              <Link className="btn btn-ghost" href="/carrito" onClick={onClose}>Ver carrito</Link>
+              <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+                <Link className="btn btn-ghost" style={{ flex: 1 }} href="/carrito" onClick={onClose}>Ver carrito</Link>
+                <a className="btn btn-wa" style={{ flex: 1 }} href={whatsappCart(items)} target="_blank" rel="noreferrer">Seguí por WhatsApp</a>
+              </div>
             </div>
           </>
         )}

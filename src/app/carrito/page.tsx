@@ -8,9 +8,11 @@ import { useCart } from "@/lib/cart";
 import { COUPON_KEY, NOTE_KEY, readLS, writeLS } from "@/lib/checkout-state";
 import { computeTotals } from "@/lib/pricing";
 import { COUPONS, formatPrice, PROMOS } from "@/lib/store";
+import { decodeCart, whatsappCart } from "@/lib/cart-link";
 
 export default function Carrito() {
-  const { items } = useCart();
+  const { items, replace } = useCart();
+  const [fromLink, setFromLink] = useState(false);
   const [coupon, setCoupon] = useState("");
   const [couponMsg, setCouponMsg] = useState("");
   const [note, setNote] = useState("");
@@ -19,6 +21,14 @@ export default function Carrito() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCoupon(readLS(COUPON_KEY));
     setNote(readLS(NOTE_KEY));
+    // Carrito que llega armado desde WhatsApp: ?c=…
+    const shared = decodeCart(new URLSearchParams(location.search).get("c"));
+    if (shared.length) {
+      replace(shared);
+      setFromLink(true);
+      history.replaceState(null, "", location.pathname);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const t = computeTotals(items, { coupon });
@@ -46,6 +56,7 @@ export default function Carrito() {
     <section className="wrap section cart-layout">
       <div className="stack" style={{ gap: 20 }}>
         <h1>tu carrito</h1>
+        {fromLink && <p className="notice" role="status">Abrimos el carrito que armaste. Revisalo y seguí cuando quieras.</p>}
         <FreeShippingBar amount={t.subtotal - t.wholesaleDiscount - t.ritualDiscount} />
         <CartLines />
         {t.wholesaleUnits > 0 && t.wholesaleOff === 0 && (
@@ -72,9 +83,11 @@ export default function Carrito() {
           </div>
           {couponMsg && <span className="small" role="status">{couponMsg}</span>}
         </form>
-        <ShippingCalc subtotal={t.subtotal - t.wholesaleDiscount} compact />
+        <ShippingCalc subtotal={t.subtotal - t.wholesaleDiscount - t.ritualDiscount} items={items} compact />
         {hasErrors && <p role="alert" className="small" style={{ color: "var(--oxido)" }}>{t.errors[0]}</p>}
         {hasErrors ? <button className="btn btn-cta" disabled>Iniciar compra</button> : <Link className="btn btn-cta" href="/checkout">Iniciar compra</Link>}
+        <a className="btn btn-wa" href={whatsappCart(items)} target="_blank" rel="noreferrer">Seguí por WhatsApp</a>
+        <span className="small">Te mandamos este carrito al chat para consultar o pagar por ahí. Lo retomás cuando quieras.</span>
         <Link className="btn btn-ghost" href="/tienda">Seguir comprando</Link>
       </aside>
     </section>

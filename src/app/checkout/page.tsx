@@ -6,8 +6,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart";
 import { CartLines } from "@/components/store/CartDrawer";
-import { isCordobaCapital, shippingOptions, ZIP_KEY } from "@/components/store/ShippingCalc";
-import { ABANDON_KEY, COUPON_KEY, DRAFT_KEY, NOTE_KEY, readLS, saveOrder, USER_KEY, writeLS } from "@/lib/checkout-state";
+import { isCordobaCapital, priceLabel, ZIP_KEY } from "@/components/store/ShippingCalc";
+import { packageFor, quoteShipping, SHIPPING_IS_ESTIMATE } from "@/lib/shipping";
+import { encodeCart } from "@/lib/cart-link";
+import { ABANDON_KEY, COUPON_KEY, DRAFT_KEY, findProfile, normPhone, NOTE_KEY, readLS, saveOrder, saveProfile, USER_KEY, writeLS, type Profile } from "@/lib/checkout-state";
 import { computeTotals, type Payment } from "@/lib/pricing";
 import { formatPrice, PROMOS, type ShippingId } from "@/lib/store";
 
@@ -43,7 +45,9 @@ export default function Checkout() {
   const [payment, setPayment] = useState<Payment>("mercadopago");
   const [coupon, setCoupon] = useState("");
   const [note, setNote] = useState("");
-  const [user, setUser] = useState<{ name?: string; email?: string; phone?: string }>({});
+  const [phone, setPhone] = useState("");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [quick, setQuick] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [gift, setGift] = useState(false);
@@ -55,13 +59,31 @@ export default function Checkout() {
     setZip(readLS(ZIP_KEY));
     setCoupon(readLS(COUPON_KEY));
     setNote(readLS(NOTE_KEY));
-    try { setUser(JSON.parse(readLS(USER_KEY, "{}"))); } catch {}
+    // Si ya compró en este navegador, arrancamos con su celular y lo reconocemos.
+    let last: { phone?: string } = {};
+    try { last = JSON.parse(readLS(USER_KEY, "{}")); } catch {}
+    if (last.phone) lookup(String(last.phone));
+    // ?rapido=1: viene de "tu pedido de siempre" (recompra) y va directo al pago.
+    if (new URLSearchParams(location.search).get("rapido") === "1") setQuick(true);
     if (readLS(NOTE_KEY)) setGift(true);
     // Si se va sin pagar, queda marcado para el recordatorio de carrito (en la tienda real lo manda Lime por WhatsApp).
     const mark = () => { if (!paid.current) writeLS(ABANDON_KEY, String(Date.now())); };
     addEventListener("pagehide", mark);
     return () => { removeEventListener("pagehide", mark); mark(); };
   }, []);
+
+  /** Con el celular buscamos al cliente: si ya compró, completamos todo lo demás. */
+  function lookup(value: string) {
+    setPhone(value);
+    if (normPhone(value).length < 10) { setProfile(null); return; }
+    const found = findProfile(value);
+    setProfile(found);
+    setEditData(false);
+    if (found?.zip) {
+      setZip(found.zip);
+      if (found.shipping) setShipping(found.shipping as ShippingId);
+    }
+  }
 
   /** Guarda los datos de contacto apenas se completan, para poder recordarle el carrito si no termina. */
   function saveDraft(form: HTMLFormElement | null) {
@@ -78,11 +100,16 @@ export default function Checkout() {
     }
   }
   const guess = guessFromZip(zip);
-  const savedUser = !!(user.name && user.email && user.phone) && !editData;
+  const known = !!profile && !editData;
+  const addressKnown = known && !!(profile?.street && profile?.city) && profile?.zip === zip;
+  const phoneOk = normPhone(phone).length === 10;
 
   const t = computeTotals(items, { payment, coupon });
   const zipOk = zip.replace(/\D/g, "").length === 4;
-  const options = zipOk ? shippingOptions(zip) : [];
+  const options = zipOk ? quoteShipping(zip, packageFor(items)) : [];
+  const chosen = options.find((m) => m.id === shipping);
+  const shipCost = t.freeShipping || !chosen?.price ? 0 : chosen.price;
+  const grandTotal = t.total + shipCost;
   const cordoba = shipping === "cordoba";
   const pickup = shipping.endsWith("sucursal");
 
@@ -97,11 +124,16 @@ export default function Checkout() {
     writeLS(ZIP_KEY, zip);
     writeLS(ABANDON_KEY, "");
     writeLS(USER_KEY, JSON.stringify({ name: f.get("name"), email: f.get("email"), phone: f.get("phone") }));
+    saveProfile({
+      phone: String(f.get("phone") ?? ""), name: String(f.get("name") ?? ""), email: String(f.get("email") ?? ""), dni: String(f.get("dni") ?? ""),
+      zip, shipping, street: String(f.get("street") ?? ""), number: String(f.get("number") ?? ""), floor: String(f.get("floor") ?? ""),
+      city: String(f.get("city") ?? ""), province: String(f.get("province") ?? ""),
+    });
     const giftData = gift ? {
       to: String(f.get("giftTo") ?? ""), phone: String(f.get("giftPhone") ?? ""), note, hidePrices: f.get("hidePrices") === "on", date: String(f.get("giftDate") ?? ""),
     } : undefined;
     const record = (id: string) => saveOrder({
-      id, date: new Date().toLocaleDateString("es-AR"), total: t.total, payment: payment === "transferencia" ? "Transferencia" : "Mercado Pago",
+      id, date: new Date().toLocaleDateString("es-AR"), total: grandTotal, cart: encodeCart(items), payment: payment === "transferencia" ? "Transferencia" : "Mercado Pago",
       items: t.lines.map((l) => `${l.qty}× ${l.title}`).join(", "), status: payment === "transferencia" ? "Esperando transferencia" : "Pago aprobado (demo)",
     });
 
@@ -156,26 +188,40 @@ export default function Checkout() {
           <p className="small" style={{ fontSize: 14 }}>Todo en una sola página · Pago seguro con Mercado Pago · {PROMOS.installments} cuotas sin interés</p>
         </div>
 
+        {quick && known && shipping && (cordoba || addressKnown) && (
+          <div className="co-found" style={{ flexDirection: "column", gap: 12 }}>
+            <span><strong>Pago rápido.</strong> Tus datos y la entrega quedan como la última vez{t.freeShipping ? ", con envío gratis" : ""}. Si querés cambiar algo, lo hacés más abajo.</span>
+            <button className="btn btn-cta btn-lg" type="submit" disabled={sending || t.errors.length > 0} style={{ alignSelf: "stretch" }}>
+              {sending ? "Procesando…" : `Pagar ${formatPrice(grandTotal)} con Mercado Pago`}
+            </button>
+          </div>
+        )}
+
         <details className="co-mini">
-          <summary><span>Ver tu pedido ({items.reduce((n, i) => n + i.qty, 0)})</span><strong>{formatPrice(t.total)}</strong></summary>
+          <summary><span>Ver tu pedido ({items.reduce((n, i) => n + i.qty, 0)})</span><strong>{formatPrice(grandTotal)}</strong></summary>
           <CartLines editable={false} />
         </details>
 
         <fieldset className="step">
           <legend><span className="stepn">1</span> Tus datos</legend>
-          {savedUser && (
-            <div className="co-saved">
-              <span><strong>Hola {String(user.name).split(" ")[0]}</strong>, usamos los datos de tu última compra: {user.email} · {user.phone}</span>
+          <div className="co-phone">
+            <label className="field">Tu celular (WhatsApp)
+              <input className="input" name="phone" type="tel" required autoComplete="tel" inputMode="tel" placeholder="351 000 0000" value={phone} onChange={(e) => lookup(e.target.value)} autoFocus={!phone} />
+            </label>
+            <span className="small" style={{ paddingBottom: 12 }}>{known ? "" : "Con tu número te reconocemos la próxima vez y te avisamos cada paso por WhatsApp."}</span>
+          </div>
+          {known && profile && (
+            <div className="co-found" role="status">
+              <span><strong>¡Hola {profile.name.split(" ")[0]}!</strong> Ya te conocemos: usamos tus datos de la última compra.<br /><span className="small">{profile.email}{profile.dni ? ` · DNI ${profile.dni}` : ""}</span></span>
               <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Cambiar</button>
             </div>
           )}
-          <div className="fgrid" hidden={savedUser}>
-            <label className="field">Email<input className="input" name="email" type="email" required autoComplete="email" defaultValue={user.email} /></label>
-            <label className="field">Nombre y apellido<input className="input" name="name" required autoComplete="name" defaultValue={user.name} /></label>
-            <label className="field">Celular (WhatsApp)<input className="input" name="phone" type="tel" required autoComplete="tel" placeholder="351 000 0000" defaultValue={user.phone} /></label>
-            <label className="field">DNI o CUIT<input className="input" name="dni" inputMode="numeric" required={!savedUser} /></label>
+          <div className="fgrid" hidden={known || !phoneOk}>
+            <label className="field">Nombre y apellido<input key={`n${profile?.phone}`} className="input" name="name" required autoComplete="name" defaultValue={profile?.name} /></label>
+            <label className="field">Email<input key={`e${profile?.phone}`} className="input" name="email" type="email" required autoComplete="email" defaultValue={profile?.email} /></label>
+            <label className="field">DNI o CUIT<input key={`d${profile?.phone}`} className="input" name="dni" inputMode="numeric" required={!known && phoneOk} defaultValue={profile?.dni} /></label>
           </div>
-          {!savedUser && <p className="small">Si no terminás la compra, te guardamos el carrito y te lo recordamos por WhatsApp.</p>}
+          {!phoneOk && !known && <p className="small">Empezá por tu celular: si ya compraste, completamos el resto solos.</p>}
         </fieldset>
 
         <fieldset className="step">
@@ -189,21 +235,28 @@ export default function Checkout() {
                 <label key={m.id} className="radio-card">
                   <input type="radio" name="shipping" checked={shipping === m.id} onChange={() => setShipping(m.id)} />
                   <span style={{ flex: 1 }}><strong>{m.group}</strong> · {m.label}<br /><span className="small">{m.eta}</span></span>
-                  <strong>{t.freeShipping ? "Gratis" : m.id === "cordoba" ? "A coordinar" : "A cotizar"}</strong>
+                  <strong style={{ whiteSpace: "nowrap" }}>{priceLabel(m.price, t.freeShipping)}</strong>
                 </label>
               ))}
               {isCordobaCapital(zip) && <p className="small">Estás en Córdoba capital: podés elegir la entrega coordinada por WhatsApp.</p>}
+              {SHIPPING_IS_ESTIMATE && <p className="small">Costos de ejemplo según el peso del paquete y tu código postal, hasta conectar el cotizador del correo.</p>}
             </div>
           ) : <p className="small">Ingresá tu código postal para ver las formas de envío.</p>}
 
+          {shipping && !cordoba && addressKnown && (
+            <div className="co-found">
+              <span>Lo mandamos a <strong>{[profile?.street, profile?.number, profile?.floor].filter(Boolean).join(" ")}</strong>, {profile?.city}, como la última vez.</span>
+              <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Cambiar</button>
+            </div>
+          )}
           {shipping && !cordoba && (
-            <div className="fgrid">
-              <label className="field">Calle<input className="input" name="street" required autoComplete="address-line1" /></label>
-              <label className="field">Número<input className="input" name="number" required /></label>
-              <label className="field">Piso y depto (opcional)<input className="input" name="floor" /></label>
-              <label className="field">Ciudad<input key={`c${zip}`} className="input" name="city" required autoComplete="address-level2" defaultValue={guess.city} /></label>
+            <div className="fgrid" hidden={addressKnown}>
+              <label className="field">Calle<input key={`s${profile?.phone}`} className="input" name="street" required autoComplete="address-line1" defaultValue={addressKnown ? profile?.street : undefined} /></label>
+              <label className="field">Número<input key={`nu${profile?.phone}`} className="input" name="number" required defaultValue={addressKnown ? profile?.number : undefined} /></label>
+              <label className="field">Piso y depto (opcional)<input key={`f${profile?.phone}`} className="input" name="floor" defaultValue={addressKnown ? profile?.floor : undefined} /></label>
+              <label className="field">Ciudad<input key={`c${zip}${addressKnown}`} className="input" name="city" required autoComplete="address-level2" defaultValue={addressKnown ? profile?.city : guess.city} /></label>
               <label className="field">Provincia
-                <select key={`p${zip}`} className="input select" name="province" required defaultValue={guess.province ?? ""}>
+                <select key={`p${zip}${addressKnown}`} className="input select" name="province" required defaultValue={(addressKnown ? profile?.province : guess.province) ?? ""}>
                   <option value="" disabled>Elegí</option>
                   {PROVINCIAS.map((p) => <option key={p}>{p}</option>)}
                 </select>
@@ -259,7 +312,7 @@ export default function Checkout() {
         {error && <p role="alert" style={{ color: "var(--oxido)", fontWeight: 600 }}>{error}</p>}
         <div className="row">
           <button className="btn btn-cta" type="submit" disabled={sending || t.errors.length > 0}>
-            {sending ? "Procesando…" : payment === "transferencia" ? `Confirmar pedido · ${formatPrice(t.total)}` : `Pagar ${formatPrice(t.total)} con Mercado Pago`}
+            {sending ? "Procesando…" : payment === "transferencia" ? `Confirmar pedido · ${formatPrice(grandTotal)}` : `Pagar ${formatPrice(grandTotal)} con Mercado Pago`}
           </button>
           <Link href="/carrito" className="btn btn-ghost">Volver al carrito</Link>
         </div>
@@ -274,8 +327,8 @@ export default function Checkout() {
         {t.ritualDiscount > 0 && <div className="row between"><span>Ritual completo{t.ritualSets > 1 ? ` ×${t.ritualSets}` : ""} (10%)</span><span>−{formatPrice(t.ritualDiscount)}</span></div>}
         {t.couponDiscount > 0 && <div className="row between"><span>Cupón {t.coupon}</span><span>−{formatPrice(t.couponDiscount)}</span></div>}
         {t.transferDiscount > 0 && <div className="row between"><span>10% transferencia</span><span>−{formatPrice(t.transferDiscount)}</span></div>}
-        <div className="row between"><span>Envío</span><span>{t.freeShipping ? "Gratis" : shipping === "cordoba" ? "A coordinar" : shipping ? "Se cobra aparte" : "—"}</span></div>
-        <div className="row between title" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, fontSize: 20 }}><span>Total</span><span>{formatPrice(t.total)}</span></div>
+        <div className="row between"><span>Envío</span><span>{chosen ? priceLabel(chosen.price, t.freeShipping) : t.freeShipping ? "Gratis" : "—"}</span></div>
+        <div className="row between title" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, fontSize: 20 }}><span>Total</span><span>{formatPrice(grandTotal)}</span></div>
         {gift && note && <p className="small">Tarjeta de regalo: «{note}»</p>}
         <ul className="co-trust small">
           <li>Pago protegido por Mercado Pago</li>

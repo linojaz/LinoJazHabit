@@ -22,6 +22,8 @@ type Cart = {
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
+  /** Reemplaza el carrito entero (link de WhatsApp o "repetir pedido"). */
+  replace: (items: Omit<CartItem, "key">[]) => void;
   count: number;
 };
 
@@ -47,9 +49,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (loaded) localStorage.setItem(STORAGE, JSON.stringify(items));
   }, [items, loaded]);
 
-  const add: Cart["add"] = (item, qty = 1) => {
+  const keyOf = (item: Omit<CartItem, "key" | "qty">) => {
     const v = item.variant ? Object.entries(item.variant).map(([k, x]) => k + "=" + x).join(";") : "";
-    const key = [item.sku, item.aroma ?? "", (item.aromas ?? []).join("-"), item.label ?? "", v].join("|");
+    return [item.sku, item.aroma ?? "", (item.aromas ?? []).join("-"), item.label ?? "", v].join("|");
+  };
+
+  const add: Cart["add"] = (item, qty = 1) => {
+    const key = keyOf(item);
     setLastAdded(Date.now());
     setItems((prev) => {
       const found = prev.find((i) => i.key === key);
@@ -65,6 +71,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setQty: (key, qty) => setItems((p) => p.map((i) => (i.key === key ? { ...i, qty: Math.max(1, Math.min(qty, MAX_QTY)) } : i))),
     remove: (key) => setItems((p) => p.filter((i) => i.key !== key)),
     clear: () => setItems([]),
+    replace: (list) => setItems(list.map((i) => ({ ...i, key: keyOf(i), qty: Math.max(1, Math.min(i.qty, MAX_QTY)) }))),
     count: items.reduce((n, i) => n + i.qty, 0),
   };
 

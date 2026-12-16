@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { buildOrder, describe, type OrderItemInput } from "@/lib/order";
 import { createPreference, mpConfigured } from "@/lib/mercadopago";
-import { SHIPPING_METHODS } from "@/lib/store";
+import { formatPrice, SHIPPING_METHODS } from "@/lib/store";
+import { packageFor, quoteShipping } from "@/lib/shipping";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -27,6 +28,16 @@ export async function POST(req: Request) {
   }
   const shipping = SHIPPING_METHODS.find((m) => m.id === b.shipping)?.id ?? "correo-domicilio";
 
+  // El envío se recalcula acá (peso del paquete + código postal), nunca se toma el precio del navegador.
+  const zip = String(b.zip ?? "").replace(/\D/g, "").slice(0, 4);
+  const quote = quoteShipping(zip, packageFor(body.items ?? [])).find((q) => q.id === shipping);
+  if (!quote) return NextResponse.json({ error: "Revisá el código postal y la forma de envío." }, { status: 400 });
+  const shippingCost = totals.freeShipping || quote.price === null ? 0 : quote.price;
+  if (shippingCost > 0) {
+    mpItems.push({ id: "envio", title: `Envío ${quote.group} · ${quote.label}`, description: `CP ${zip}`, quantity: 1, unit_price: shippingCost });
+  }
+  const total = totals.total + shippingCost;
+
   const orderId = "LJ-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomBytes(2).toString("hex").toUpperCase();
   const siteUrl = process.env.SITE_URL ?? new URL(req.url).origin;
 
@@ -34,7 +45,8 @@ export async function POST(req: Request) {
   const metadata = {
     order_id: orderId,
     shipping,
-    zip: String(b.zip ?? "").slice(0, 10),
+    zip,
+    shipping_cost: shippingCost,
     address: String(b.address ?? "").slice(0, 200),
     phone,
     whatsapp_opt_in: b.whatsappOptIn === true,
@@ -43,16 +55,16 @@ export async function POST(req: Request) {
     gift_phone: String(body.gift?.phone ?? "").slice(0, 40),
     gift_date: String(body.gift?.date ?? "").slice(0, 10),
     gift_hide_prices: body.gift?.hidePrices === true,
-    lines: describe(totals).slice(0, 900),
+    lines: (describe(totals) + (shippingCost ? ` + envío ${formatPrice(shippingCost)}` : "")).slice(0, 900),
   };
 
   if (payment === "transferencia") {
     // TODO: mostrar CBU/alias reales y mandar el mail con los datos de la transferencia.
-    return NextResponse.json({ redirect: `/pago/pendiente?transferencia=1&external_reference=${orderId}`, orderId, total: totals.total });
+    return NextResponse.json({ redirect: `/pago/pendiente?transferencia=1&external_reference=${orderId}`, orderId, total });
   }
   if (!mpConfigured()) {
     // Modo demo: sin credenciales de Mercado Pago no se cobra nada.
-    return NextResponse.json({ redirect: `/pago/exito?demo=1&external_reference=${orderId}`, orderId, total: totals.total });
+    return NextResponse.json({ redirect: `/pago/exito?demo=1&external_reference=${orderId}`, orderId, total });
   }
 
   try {

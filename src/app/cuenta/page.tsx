@@ -78,6 +78,7 @@ export default function Cuenta() {
             <div className="stack" style={{ gap: 4, alignItems: "flex-end" }}>
               <span className="price">{formatPrice(o.total)}</span>
               <span className="tag-ok">{o.status}</span>
+              {o.cart && <Link className="btn btn-sm btn-ghost" href={`/recompra?c=${o.cart}`}>Repetir pedido</Link>}
             </div>
           </div>
         ))}

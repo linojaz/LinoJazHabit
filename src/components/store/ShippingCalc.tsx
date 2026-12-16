@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatPrice, PROMOS, SHIPPING_METHODS } from "@/lib/store";
+import { formatPrice, PROMOS } from "@/lib/store";
+import { packageFor, quoteShipping, SHIPPING_IS_ESTIMATE, zoneFor } from "@/lib/shipping";
 
 export const ZIP_KEY = "linojaz-cp";
 
@@ -11,11 +12,11 @@ export function isCordobaCapital(zip: string) {
   return n >= 5000 && n <= 5025;
 }
 
-export function shippingOptions(zip: string) {
-  return SHIPPING_METHODS.filter((m) => m.id !== "cordoba" || isCordobaCapital(zip));
+export function priceLabel(price: number | null, free: boolean) {
+  return price === null ? "A coordinar" : free ? "Gratis" : formatPrice(price);
 }
 
-export default function ShippingCalc({ subtotal, compact = false }: { subtotal: number; compact?: boolean }) {
+export default function ShippingCalc({ subtotal, items, compact = false }: { subtotal: number; items: { sku: string; qty: number }[]; compact?: boolean }) {
   const [zip, setZip] = useState("");
   const [shown, setShown] = useState("");
 
@@ -36,6 +37,7 @@ export default function ShippingCalc({ subtotal, compact = false }: { subtotal: 
   }
 
   const free = subtotal >= PROMOS.freeShippingFrom;
+  const pack = packageFor(items);
   return (
     <div className={compact ? "stack" : "sheet pad stack"} style={{ gap: 12 }}>
       <form onSubmit={calc} className="stack" style={{ gap: 8 }}>
@@ -48,15 +50,19 @@ export default function ShippingCalc({ subtotal, compact = false }: { subtotal: 
       </form>
       {shown && (
         <ul className="ship-list" aria-live="polite">
-          {shippingOptions(shown).map((m) => (
+          {quoteShipping(shown, pack).map((m) => (
             <li key={m.id}>
               <span><strong>{m.group}</strong> · {m.label}<br /><span className="small">{m.eta}</span></span>
-              <span className="title" style={{ fontSize: 14, whiteSpace: "nowrap" }}>{free ? "Gratis" : m.id === "cordoba" ? "A coordinar" : "A cotizar"}</span>
+              <span className="title" style={{ fontSize: 14, whiteSpace: "nowrap" }}>
+                {free && m.price !== null && <s className="small" style={{ marginRight: 6 }}>{formatPrice(m.price)}</s>}
+                {priceLabel(m.price, free)}
+              </span>
             </li>
           ))}
         </ul>
       )}
-      {shown && !free && <p className="small">Te faltan {formatPrice(PROMOS.freeShippingFrom - subtotal)} para el envío gratis. Los costos de cada correo se conectan cuando integremos el cotizador.</p>}
+      {shown && !zoneFor(shown) && <p className="small" role="alert">Revisá el código postal: son 4 números.</p>}
+      {shown && <p className="small">Paquete de {pack.billKg.toLocaleString("es-AR")} kg{pack.volKg > pack.realKg ? " (por volumen)" : ""}.{!free && ` Te faltan ${formatPrice(PROMOS.freeShippingFrom - subtotal)} para el envío gratis.`}{SHIPPING_IS_ESTIMATE && " Costos de ejemplo hasta conectar el cotizador del correo."}</p>}
     </div>
   );
 }

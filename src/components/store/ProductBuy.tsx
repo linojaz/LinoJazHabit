@@ -183,7 +183,7 @@ export default function ProductBuy({ p, crumbs }: { p: StoreProduct; crumbs: Cru
           )}
         </div>
 
-        <ShippingCalc subtotal={price * qty} />
+        <ShippingCalc subtotal={price * qty} items={[{ sku: p.id, qty }]} />
 
         <ul className="pdp-trust">
           <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span><strong>Compra protegida</strong>Mercado Pago o transferencia</span></li>
