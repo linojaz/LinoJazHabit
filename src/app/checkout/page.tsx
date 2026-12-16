@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart";
-import { CartLines } from "@/components/store/CartDrawer";
 import { isCordobaCapital, priceLabel, ZIP_KEY } from "@/components/store/ShippingCalc";
 import { packageFor, quoteShipping, SHIPPING_IS_ESTIMATE } from "@/lib/shipping";
 import { encodeCart } from "@/lib/cart-link";
 import { ABANDON_KEY, COUPON_KEY, DRAFT_KEY, findProfile, normPhone, NOTE_KEY, readLS, saveOrder, saveProfile, USER_KEY, writeLS, type Profile } from "@/lib/checkout-state";
 import { computeTotals, type Payment } from "@/lib/pricing";
-import { formatPrice, PROMOS, type ShippingId } from "@/lib/store";
+import { COUPONS, formatPrice, PROMOS, type ShippingId } from "@/lib/store";
+import ProductArt from "@/components/ProductArt";
+import { waLink } from "@/lib/contact";
 
 const PROVINCIAS = ["Buenos Aires", "CABA", "Catamarca", "Chaco", "Chubut", "Córdoba", "Corrientes", "Entre Ríos", "Formosa", "Jujuy", "La Pampa", "La Rioja", "Mendoza", "Misiones", "Neuquén", "Río Negro", "Salta", "San Juan", "San Luis", "Santa Cruz", "Santa Fe", "Santiago del Estero", "Tierra del Fuego", "Tucumán"];
 
@@ -37,6 +38,22 @@ function demoId() {
   return "DEMO-" + Date.now().toString(36).toUpperCase();
 }
 
+const LOCK = <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
+const SHIELD = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></svg>;
+const RETURN = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>;
+const CHAT = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6A8 8 0 1 1 21 12Z" /></svg>;
+
+/** Campo con etiqueta flotante: la etiqueta vive dentro del campo y sube al escribir. */
+function F({ label, wide, hint, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; wide?: boolean; hint?: string }) {
+  return (
+    <label className={`fl${wide ? " fl-wide" : ""}`}>
+      <input {...props} placeholder=" " />
+      <span>{label}{props.required ? "" : " (opcional)"}</span>
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+}
+
 export default function Checkout() {
   const { items, clear } = useCart();
   const router = useRouter();
@@ -52,6 +69,8 @@ export default function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [gift, setGift] = useState(false);
   const [editData, setEditData] = useState(false);
+  const [couponOpen, setCouponOpen] = useState(false);
+  const [couponMsg, setCouponMsg] = useState("");
   const paid = useRef(false);
 
   useEffect(() => {
@@ -173,168 +192,208 @@ export default function Checkout() {
 
   if (items.length === 0) {
     return (
-      <section className="wrap section stack">
-        <h1>no hay nada para pagar</h1>
+      <section className="co-page"><div className="co-main stack">
+        <h1 className="co-h1">No hay nada para pagar</h1>
         <div><Link className="btn" href="/tienda">Ver productos</Link></div>
-      </section>
+      </div></section>
     );
   }
 
+  function applyCoupon() {
+    const code = coupon.trim().toUpperCase();
+    if (COUPONS[code]) { writeLS(COUPON_KEY, code); setCouponMsg(`Aplicado: ${COUPONS[code].label}`); }
+    else { setCouponMsg("Ese código no existe o ya venció."); }
+  }
+
+  const count = items.reduce((n, i) => n + i.qty, 0);
+  const summary = (
+    <>
+      <ul className="co-items">
+        {t.lines.map((l, i) => (
+          <li key={i}>
+            <span className="co-thumb">
+              {l.img ? <img src={l.img} alt="" /> : <ProductArt kind={l.kind} tone={l.tone} label="" />}
+              <b>{l.qty}</b>
+            </span>
+            <span className="co-item-name">{l.title}{l.detail && <small>{l.detail}</small>}{l.error && <small className="co-err">{l.error}</small>}</span>
+            <span className="co-item-price">{formatPrice(l.unitPrice * l.qty)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="co-coupon">
+        {couponOpen ? (
+          <div className="co-coupon-row">
+            <F label="Código de descuento" value={coupon} onChange={(e) => { setCoupon(e.target.value); setCouponMsg(""); }} style={{ textTransform: "uppercase" }} required />
+            <button type="button" className="co-btn-sec" onClick={applyCoupon}>Aplicar</button>
+          </div>
+        ) : <button type="button" className="linkbtn" onClick={() => setCouponOpen(true)}>¿Tenés un código de descuento?</button>}
+        {couponMsg && <span className="co-small" role="status">{couponMsg}</span>}
+      </div>
+      <dl className="co-totals">
+        <div><dt>Subtotal · {count} {count === 1 ? "producto" : "productos"}</dt><dd>{formatPrice(t.subtotal)}</dd></div>
+        {t.wholesaleDiscount > 0 && <div className="co-off"><dt>Descuento por cantidad</dt><dd>−{formatPrice(t.wholesaleDiscount)}</dd></div>}
+        {t.ritualDiscount > 0 && <div className="co-off"><dt>Ritual completo{t.ritualSets > 1 ? ` ×${t.ritualSets}` : ""}</dt><dd>−{formatPrice(t.ritualDiscount)}</dd></div>}
+        {t.couponDiscount > 0 && <div className="co-off"><dt>Cupón {t.coupon}</dt><dd>−{formatPrice(t.couponDiscount)}</dd></div>}
+        {t.transferDiscount > 0 && <div className="co-off"><dt>10% por transferencia</dt><dd>−{formatPrice(t.transferDiscount)}</dd></div>}
+        <div><dt>Envío</dt><dd>{chosen ? priceLabel(chosen.price, t.freeShipping) : t.freeShipping ? "Gratis" : <span className="co-small">Ingresá tu código postal</span>}</dd></div>
+        <div className="co-grand"><dt>Total</dt><dd><small>ARS</small> {formatPrice(grandTotal)}</dd></div>
+      </dl>
+      {payment === "mercadopago" && <p className="co-small">Hasta {PROMOS.installments} cuotas sin interés de {formatPrice(grandTotal / PROMOS.installments)}</p>}
+    </>
+  );
+
+  const payLabel = sending ? "Procesando…" : payment === "transferencia" ? `Confirmar pedido · ${formatPrice(grandTotal)}` : `Pagar ${formatPrice(grandTotal)}`;
+
   return (
-    <section className="wrap section cart-layout">
-      <form onSubmit={submit} onBlur={(e) => saveDraft(e.currentTarget)} className="stack" style={{ gap: 28 }}>
-        <div className="stack" style={{ gap: 6 }}>
-          <h1>finalizar compra</h1>
-          <p className="small" style={{ fontSize: 14 }}>Todo en una sola página · Pago seguro con Mercado Pago · {PROMOS.installments} cuotas sin interés</p>
-        </div>
+    <section className="co-page">
+      <form onSubmit={submit} onBlur={(e) => saveDraft(e.currentTarget)} className="co-main" noValidate={false}>
+        <ol className="co-crumbs" aria-label="Pasos de la compra">
+          <li><Link href="/carrito">Carrito</Link></li>
+          <li aria-current="step">Datos y entrega</li>
+          <li>Pago</li>
+        </ol>
+
+        <details className="co-mini">
+          <summary><span>Ver resumen del pedido</span><strong>{formatPrice(grandTotal)}</strong></summary>
+          <div className="co-mini-body">{summary}</div>
+        </details>
 
         {quick && known && shipping && (cordoba || addressKnown) && (
-          <div className="co-found" style={{ flexDirection: "column", gap: 12 }}>
-            <span><strong>Pago rápido.</strong> Tus datos y la entrega quedan como la última vez{t.freeShipping ? ", con envío gratis" : ""}. Si querés cambiar algo, lo hacés más abajo.</span>
-            <button className="btn btn-cta btn-lg" type="submit" disabled={sending || t.errors.length > 0} style={{ alignSelf: "stretch" }}>
-              {sending ? "Procesando…" : `Pagar ${formatPrice(grandTotal)} con Mercado Pago`}
-            </button>
+          <div className="co-express">
+            <span><strong>Pago rápido.</strong> Tus datos y la entrega quedan como la última vez{t.freeShipping ? ", con envío gratis" : ""}.</span>
+            <button className="co-pay" type="submit" disabled={sending || t.errors.length > 0}>{LOCK} {payLabel}</button>
           </div>
         )}
 
-        <details className="co-mini">
-          <summary><span>Ver tu pedido ({items.reduce((n, i) => n + i.qty, 0)})</span><strong>{formatPrice(grandTotal)}</strong></summary>
-          <CartLines editable={false} />
-        </details>
-
-        <fieldset className="step">
-          <legend><span className="stepn">1</span> Tus datos</legend>
-          <div className="co-phone">
-            <label className="field">Tu celular (WhatsApp)
-              <input className="input" name="phone" type="tel" required autoComplete="tel" inputMode="tel" placeholder="351 000 0000" value={phone} onChange={(e) => lookup(e.target.value)} autoFocus={!phone} />
-            </label>
-            <span className="small" style={{ paddingBottom: 12 }}>{known ? "" : "Con tu número te reconocemos la próxima vez y te avisamos cada paso por WhatsApp."}</span>
-          </div>
+        <section className="co-card">
+          <h2 className="co-legend"><span className="co-num">1</span> Contacto</h2>
+          <F label="Celular (WhatsApp)" name="phone" type="tel" inputMode="tel" autoComplete="tel" required wide value={phone} onChange={(e) => lookup(e.target.value)} autoFocus={!phone}
+            hint={known ? undefined : "Código de área sin 0 ni 15. Ej.: 351 123 4567. Te avisamos cada paso por acá."} />
           {known && profile && (
-            <div className="co-found" role="status">
-              <span><strong>¡Hola {profile.name.split(" ")[0]}!</strong> Ya te conocemos: usamos tus datos de la última compra.<br /><span className="small">{profile.email}{profile.dni ? ` · DNI ${profile.dni}` : ""}</span></span>
-              <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Cambiar</button>
+            <div className="co-known" role="status">
+              <span><strong>¡Hola, {profile.name.split(" ")[0]}!</strong> Usamos tus datos de la última compra.<small>{profile.email}{profile.dni ? ` · DNI ${profile.dni}` : ""}</small></span>
+              <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Editar</button>
             </div>
           )}
-          <div className="fgrid" hidden={known || !phoneOk}>
-            <label className="field">Nombre y apellido<input key={`n${profile?.phone}`} className="input" name="name" required autoComplete="name" defaultValue={profile?.name} /></label>
-            <label className="field">Email<input key={`e${profile?.phone}`} className="input" name="email" type="email" required autoComplete="email" defaultValue={profile?.email} /></label>
-            <label className="field">DNI o CUIT<input key={`d${profile?.phone}`} className="input" name="dni" inputMode="numeric" required={!known && phoneOk} defaultValue={profile?.dni} /></label>
+          <div className="co-grid" hidden={known || !phoneOk}>
+            <F key={`n${profile?.phone}`} label="Nombre y apellido" name="name" autoComplete="name" required wide defaultValue={profile?.name} />
+            <F key={`e${profile?.phone}`} label="Email" name="email" type="email" autoComplete="email" required defaultValue={profile?.email} hint="Te mandamos el comprobante." />
+            <F key={`d${profile?.phone}`} label="DNI o CUIT" name="dni" inputMode="numeric" required={!known && phoneOk} defaultValue={profile?.dni} hint="Lo pide la factura." />
           </div>
-          {!phoneOk && !known && <p className="small">Empezá por tu celular: si ya compraste, completamos el resto solos.</p>}
-        </fieldset>
-
-        <fieldset className="step">
-          <legend><span className="stepn">2</span> Entrega</legend>
-          <label className="field" style={{ maxWidth: 260 }}>Código postal
-            <input className="input" inputMode="numeric" required value={zip} onChange={(e) => { setZip(e.target.value); setShipping(""); }} autoComplete="postal-code" />
+          <label className="co-check">
+            <input type="checkbox" name="whatsapp" defaultChecked />
+            <span>Avisame por WhatsApp el estado del pedido y cuando se esté por terminar mi vela o difusor.</span>
           </label>
+        </section>
+
+        <section className="co-card">
+          <h2 className="co-legend"><span className="co-num">2</span> Entrega</h2>
+          <div className="co-grid">
+            <F label="Código postal" name="zip" inputMode="numeric" autoComplete="postal-code" required maxLength={8} value={zip} onChange={(e) => { setZip(e.target.value); setShipping(""); }}
+              hint={zipOk ? undefined : "4 números. Ej.: 5000"} />
+            <a className="co-small co-zip-help" href="https://www.correoargentino.com.ar/formularios/cpa" target="_blank" rel="noreferrer">No sé mi código postal</a>
+          </div>
           {zipOk ? (
-            <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="Forma de envío">
+            <div className="co-options" role="radiogroup" aria-label="Forma de envío">
               {options.map((m) => (
-                <label key={m.id} className="radio-card">
+                <label key={m.id} className="co-opt">
                   <input type="radio" name="shipping" checked={shipping === m.id} onChange={() => setShipping(m.id)} />
-                  <span style={{ flex: 1 }}><strong>{m.group}</strong> · {m.label}<br /><span className="small">{m.eta}</span></span>
-                  <strong style={{ whiteSpace: "nowrap" }}>{priceLabel(m.price, t.freeShipping)}</strong>
+                  <span className="co-opt-text"><strong>{m.group} · {m.label}</strong><small>{m.eta}</small></span>
+                  <strong className="co-opt-price">{priceLabel(m.price, t.freeShipping)}</strong>
                 </label>
               ))}
-              {isCordobaCapital(zip) && <p className="small">Estás en Córdoba capital: podés elegir la entrega coordinada por WhatsApp.</p>}
-              {SHIPPING_IS_ESTIMATE && <p className="small">Costos de ejemplo según el peso del paquete y tu código postal, hasta conectar el cotizador del correo.</p>}
+              {(isCordobaCapital(zip) || SHIPPING_IS_ESTIMATE) && (
+                <p className="co-small">
+                  {isCordobaCapital(zip) && "Estás en Córdoba capital: podés elegir la entrega coordinada por WhatsApp. "}
+                  {SHIPPING_IS_ESTIMATE && "Costos de ejemplo según el peso del paquete, hasta conectar el cotizador del correo."}
+                </p>
+              )}
             </div>
-          ) : <p className="small">Ingresá tu código postal para ver las formas de envío.</p>}
+          ) : null}
 
           {shipping && !cordoba && addressKnown && (
-            <div className="co-found">
-              <span>Lo mandamos a <strong>{[profile?.street, profile?.number, profile?.floor].filter(Boolean).join(" ")}</strong>, {profile?.city}, como la última vez.</span>
-              <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Cambiar</button>
+            <div className="co-known">
+              <span>Enviamos a <strong>{[profile?.street, profile?.number, profile?.floor].filter(Boolean).join(" ")}</strong>, {profile?.city}<small>Como la última vez</small></span>
+              <button type="button" className="linkbtn" onClick={() => setEditData(true)}>Editar</button>
             </div>
           )}
           {shipping && !cordoba && (
-            <div className="fgrid" hidden={addressKnown}>
-              <label className="field">Calle<input key={`s${profile?.phone}`} className="input" name="street" required autoComplete="address-line1" defaultValue={addressKnown ? profile?.street : undefined} /></label>
-              <label className="field">Número<input key={`nu${profile?.phone}`} className="input" name="number" required defaultValue={addressKnown ? profile?.number : undefined} /></label>
-              <label className="field">Piso y depto (opcional)<input key={`f${profile?.phone}`} className="input" name="floor" defaultValue={addressKnown ? profile?.floor : undefined} /></label>
-              <label className="field">Ciudad<input key={`c${zip}${addressKnown}`} className="input" name="city" required autoComplete="address-level2" defaultValue={addressKnown ? profile?.city : guess.city} /></label>
-              <label className="field">Provincia
-                <select key={`p${zip}${addressKnown}`} className="input select" name="province" required defaultValue={(addressKnown ? profile?.province : guess.province) ?? ""}>
+            <div className="co-grid co-grid-addr" hidden={addressKnown}>
+              <F key={`s${profile?.phone}`} label="Calle" name="street" autoComplete="address-line1" required defaultValue={addressKnown ? profile?.street : undefined} />
+              <F key={`nu${profile?.phone}`} label="Número" name="number" inputMode="numeric" required defaultValue={addressKnown ? profile?.number : undefined} />
+              <F key={`f${profile?.phone}`} label="Piso / depto" name="floor" autoComplete="address-line2" defaultValue={addressKnown ? profile?.floor : undefined} />
+              <F key={`c${zip}${addressKnown}`} label="Ciudad" name="city" autoComplete="address-level2" required defaultValue={addressKnown ? profile?.city : guess.city} />
+              <label className="fl fl-select">
+                <select key={`p${zip}${addressKnown}`} name="province" required defaultValue={(addressKnown ? profile?.province : guess.province) ?? ""}>
                   <option value="" disabled>Elegí</option>
                   {PROVINCIAS.map((p) => <option key={p}>{p}</option>)}
                 </select>
+                <span>Provincia</span>
               </label>
-              {pickup && <p className="small" style={{ gridColumn: "1 / -1" }}>Te avisamos por WhatsApp a qué sucursal llega y cuándo podés retirarlo.</p>}
+              {pickup && <p className="co-small fl-wide">Te avisamos por WhatsApp a qué sucursal llega y cuándo podés retirarlo.</p>}
             </div>
           )}
-          {cordoba && <p className="notice">Te escribimos por WhatsApp desde el número de Lino Jaz para pedirte la dirección y coordinar el día. Es seguro: somos la misma tienda.</p>}
-        </fieldset>
+          {cordoba && <p className="co-note">Te escribimos por WhatsApp desde el número de Lino Jaz para pedirte la dirección y coordinar el día. Es seguro: somos la misma tienda.</p>}
 
-        <fieldset className="step">
-          <legend><span className="stepn">3</span> ¿Es para regalar?</legend>
-          <label className="switch">
+          <label className="co-check">
             <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
-            <span>Sí, es un regalo</span>
+            <span><strong>Es para regalar</strong> · agregamos tu mensaje en una tarjeta</span>
           </label>
           {gift && (
-            <div className="fgrid">
-              <label className="field">¿Para quién es?<input className="input" name="giftTo" placeholder="Nombre de quien lo recibe" required /></label>
-              <label className="field">Su celular (opcional)<input className="input" name="giftPhone" type="tel" placeholder="Para coordinar la entrega" /></label>
-              <label className="field" style={{ gridColumn: "1 / -1" }}>Mensaje para la tarjeta
-                <textarea className="input" rows={3} maxLength={300} value={note} onChange={(e) => { setNote(e.target.value); writeLS(NOTE_KEY, e.target.value); }} placeholder="Escribí tu dedicatoria. La imprimimos en la tarjeta Lino Jaz." />
-                <span className="small">{note.length}/300</span>
+            <div className="co-grid co-gift">
+              <F label="¿Para quién es?" name="giftTo" required />
+              <F label="Su celular" name="giftPhone" type="tel" hint="Para coordinar la entrega." />
+              <label className="fl fl-wide fl-area">
+                <textarea rows={3} maxLength={300} value={note} placeholder=" " onChange={(e) => { setNote(e.target.value); writeLS(NOTE_KEY, e.target.value); }} />
+                <span>Mensaje para la tarjeta (opcional)</span>
+                <small>{note.length}/300</small>
               </label>
-              <label className="field">¿Para cuándo lo querés?<input className="input" name="giftDate" type="date" /></label>
-              <label className="row" style={{ gap: 10, fontSize: 14, alignSelf: "end", minHeight: 48 }}>
-                <input type="checkbox" name="hidePrices" defaultChecked style={{ width: 20, height: 20, accentColor: "var(--oliva)" }} />
-                No incluir precios en el paquete
+              <F label="¿Para cuándo?" name="giftDate" type="date" />
+              <label className="co-check" style={{ alignSelf: "center" }}>
+                <input type="checkbox" name="hidePrices" defaultChecked />
+                <span>No incluir precios en el paquete</span>
               </label>
             </div>
           )}
-        </fieldset>
+        </section>
 
-        <fieldset className="step">
-          <legend><span className="stepn">4</span> Pago</legend>
-          <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="Medio de pago">
-            <label className="radio-card">
+        <section className="co-card">
+          <h2 className="co-legend"><span className="co-num">3</span> Pago</h2>
+          <p className="co-small co-secure">{LOCK} Todas las transacciones son seguras y están cifradas.</p>
+          <div className="co-options co-pay-options" role="radiogroup" aria-label="Medio de pago">
+            <label className="co-opt">
               <input type="radio" name="payment" checked={payment === "mercadopago"} onChange={() => setPayment("mercadopago")} />
-              <span style={{ flex: 1 }}><strong>Mercado Pago</strong><br /><span className="small">Tarjeta de crédito ({PROMOS.installments} cuotas sin interés), débito, dinero en cuenta o efectivo en Pago Fácil y Rapipago.</span></span>
+              <span className="co-opt-text"><strong>Mercado Pago</strong><small>Tarjetas de crédito y débito, dinero en cuenta, Pago Fácil y Rapipago</small></span>
+              <span className="co-cards" aria-hidden="true"><i>VISA</i><i>MC</i><i>AMEX</i><i className="mp">MP</i></span>
             </label>
-            <label className="radio-card">
+            {payment === "mercadopago" && <div className="co-opt-detail">Al tocar Pagar vas al sitio seguro de Mercado Pago y volvés acá. Hasta {PROMOS.installments} cuotas sin interés.</div>}
+            <label className="co-opt">
               <input type="radio" name="payment" checked={payment === "transferencia"} onChange={() => setPayment("transferencia")} />
-              <span style={{ flex: 1 }}><strong>Transferencia bancaria · 10% OFF</strong><br /><span className="small">Te mostramos el CBU al confirmar. Tenés 48 h para transferir.</span></span>
+              <span className="co-opt-text"><strong>Transferencia bancaria</strong><small>Te mostramos el CBU al confirmar · 48 h para transferir</small></span>
+              <span className="co-badge">10% OFF</span>
             </label>
           </div>
-        </fieldset>
+        </section>
 
-        <label className="row" style={{ gap: 10, alignItems: "flex-start", fontSize: 14, flexWrap: "nowrap" }}>
-          <input type="checkbox" name="whatsapp" defaultChecked style={{ width: 20, height: 20, marginTop: 2, accentColor: "var(--oliva)" }} />
-          Quiero recibir por WhatsApp el estado de mi pedido y un aviso cuando se esté por terminar mi vela o difusor.
-        </label>
-
-        {error && <p role="alert" style={{ color: "var(--oxido)", fontWeight: 600 }}>{error}</p>}
-        <div className="row">
-          <button className="btn btn-cta" type="submit" disabled={sending || t.errors.length > 0}>
-            {sending ? "Procesando…" : payment === "transferencia" ? `Confirmar pedido · ${formatPrice(grandTotal)}` : `Pagar ${formatPrice(grandTotal)} con Mercado Pago`}
-          </button>
-          <Link href="/carrito" className="btn btn-ghost">Volver al carrito</Link>
+        {error && <p role="alert" className="co-alert">{error}</p>}
+        <button className="co-pay" type="submit" disabled={sending || t.errors.length > 0}>{LOCK} {payLabel}</button>
+        <p className="co-small co-center">Al confirmar aceptás los <Link href="/pagina/cambios-y-devoluciones">términos de cambios y devoluciones</Link>. Tus datos se usan solo para tu pedido.</p>
+        <div className="co-foot">
+          <Link href="/carrito">‹ Volver al carrito</Link>
+          <span>Pago procesado por Mercado Pago</span>
         </div>
-        <p className="small">Al confirmar aceptás los <Link href="/pagina/cambios-y-devoluciones">términos de cambios y devoluciones</Link>.</p>
       </form>
 
-      <aside className="sheet sheet-top pad stack" style={{ gap: 12, alignSelf: "start" }}>
-        <span className="eyebrow">Tu pedido</span>
-        <CartLines editable={false} />
-        <div className="row between"><span>Subtotal</span><span>{formatPrice(t.subtotal)}</span></div>
-        {t.wholesaleDiscount > 0 && <div className="row between"><span>Descuento por cantidad</span><span>−{formatPrice(t.wholesaleDiscount)}</span></div>}
-        {t.ritualDiscount > 0 && <div className="row between"><span>Ritual completo{t.ritualSets > 1 ? ` ×${t.ritualSets}` : ""} (10%)</span><span>−{formatPrice(t.ritualDiscount)}</span></div>}
-        {t.couponDiscount > 0 && <div className="row between"><span>Cupón {t.coupon}</span><span>−{formatPrice(t.couponDiscount)}</span></div>}
-        {t.transferDiscount > 0 && <div className="row between"><span>10% transferencia</span><span>−{formatPrice(t.transferDiscount)}</span></div>}
-        <div className="row between"><span>Envío</span><span>{chosen ? priceLabel(chosen.price, t.freeShipping) : t.freeShipping ? "Gratis" : "—"}</span></div>
-        <div className="row between title" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, fontSize: 20 }}><span>Total</span><span>{formatPrice(grandTotal)}</span></div>
-        {gift && note && <p className="small">Tarjeta de regalo: «{note}»</p>}
-        <ul className="co-trust small">
-          <li>Pago protegido por Mercado Pago</li>
-          <li>Cambios hasta 10 días hábiles</li>
-          <li>Te avisamos cada paso por WhatsApp</li>
-        </ul>
+      <aside className="co-side" aria-label="Resumen del pedido">
+        <div className="co-side-in">
+          <h2 className="co-side-title">Tu pedido</h2>
+          {summary}
+          <ul className="co-trust">
+            <li>{SHIELD}<span><strong>Compra protegida</strong> Pagás en el sitio seguro de Mercado Pago. No guardamos datos de tu tarjeta.</span></li>
+            <li>{RETURN}<span><strong>Cambios simples</strong> Tenés 10 días hábiles para cambiar o devolver.</span></li>
+            <li>{CHAT}<span><strong>Atención real</strong> ¿Dudas? <a href={waLink("Hola, tengo una consulta sobre mi compra")} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a>.</span></li>
+          </ul>
+        </div>
       </aside>
     </section>
   );

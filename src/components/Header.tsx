@@ -89,6 +89,18 @@ export default function Header() {
     if (q.trim()) go(router, `/buscar/?q=${encodeURIComponent(q.trim())}`);
   }
 
+  // En el checkout la cabecera es mínima: logo y "compra segura", sin menús que distraigan.
+  if (path.includes("/checkout")) {
+    return (
+      <header className="co-hdr">
+        <div className="co-hdr-in">
+          <Link href="/" className="mark logo">LINO JAZ</Link>
+          <span className="co-hdr-safe"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg> Compra segura</span>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="hdr">
       <div className="ann" aria-live="polite">

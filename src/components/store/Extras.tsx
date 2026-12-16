@@ -21,7 +21,7 @@ export default function Extras() {
     // Carrito abandonado: si salió del checkout sin pagar y vuelve, le ofrecemos retomarlo.
     // En la tienda real, además, Lime le escribe por WhatsApp a la hora y a las 24 h.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRemind(!!readLS(ABANDON_KEY) && count > 0 && !path.startsWith("/checkout"));
+    setRemind(!!readLS(ABANDON_KEY) && count > 0 && !path.includes("/checkout"));
   }, [count, path]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

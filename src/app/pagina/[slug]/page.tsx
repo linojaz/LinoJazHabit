@@ -3,7 +3,24 @@ import { CONTACT, igLink, waLink } from "@/lib/contact";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ContactForm from "@/components/store/ContactForm";
-import { AROMA_LIBRARY, formatPrice, PROMOS, SHIPPING_METHODS } from "@/lib/store";
+import { AROMA_LIBRARY, formatPrice, inCategory, PRODUCTS, PROMOS, SHIPPING_METHODS } from "@/lib/store";
+import AromaGuide, { type AromaInfo } from "@/components/store/AromaGuide";
+import { productPhotos } from "@/lib/photos";
+
+/** Datos de cada aroma para la guía: descripción (de la vela), foto y productos que lo llevan. */
+function aromaInfo(): AromaInfo[] {
+  return AROMA_LIBRARY.map((a) => {
+    const candle = PRODUCTS.find((p) => p.kind === "vela" && p.aroma === a.slug);
+    const products = inCategory(a.slug).filter((p) => p.price > 0);
+    const withPhoto = [candle, ...products].find((p) => p && productPhotos(p.id).length);
+    return {
+      ...a,
+      desc: candle ? candle.desc.slice(1) : [],
+      photo: withPhoto ? productPhotos(withPhoto.id)[0] : undefined,
+      products: products.slice(0, 8),
+    };
+  });
+}
 
 type Page = { title: string; lede?: string; body: React.ReactNode };
 
@@ -29,24 +46,7 @@ const PAGES: Record<string, Page> = {
   "guia-de-aromas": {
     title: "guía de aromas",
     lede: "Seis fragancias, una para cada momento de la casa.",
-    body: (
-      <div className="aroma-grid">
-        {AROMA_LIBRARY.map((a) => (
-          <Link key={a.slug} href={`/categoria/${a.slug}`} className="sheet pad stack" style={{ gap: 6, textDecoration: "none", color: "var(--carbon)" }}>
-            <span className="eyebrow">{a.family}</span>
-            <strong className="title" style={{ fontSize: 22 }}>{a.name}</strong>
-            {a.mood && <span style={{ fontStyle: "italic" }}>{a.mood}</span>}
-            {a.candle && <span className="small">Vela {a.candle}</span>}
-            <span className="small" style={{ color: "var(--oliva)" }}>Ver productos →</span>
-          </Link>
-        ))}
-        <div className="sheet pad stack" style={{ gap: 8, background: "var(--oliva)", color: "var(--hueso)" }}>
-          <strong className="title" style={{ fontSize: 22 }}>¿no sabés cuál elegir?</strong>
-          <span>Hacé el test de HABIT. y te sugerimos tres aromas para probar en casa.</span>
-          <Link href="/habit/test" style={{ color: "var(--hueso)", fontWeight: 700 }}>Hacer el test →</Link>
-        </div>
-      </div>
-    ),
+    body: <AromaGuide aromas={aromaInfo()} />,
   },
   "como-comprar": {
     title: "cómo comprar",
