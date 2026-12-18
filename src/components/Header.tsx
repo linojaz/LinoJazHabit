@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { go } from "@/lib/nav";
+import { useSiteConfig } from "@/lib/site-config";
 import CartDrawer from "@/components/store/CartDrawer";
 
 type Item = { href: string; label: string };
@@ -58,7 +59,6 @@ const HABIT_NAV: Item[] = [
   { href: "/habit#biblioteca", label: "Biblioteca olfativa" },
 ];
 
-const ANNOUNCEMENTS = ["Bajá el ritmo", "10% menos pagando con transferencia", "3 cuotas sin interés", "Envío gratis superando los $100.000", "Envíos a todo el país"];
 
 function Icon({ d, size = 22 }: { d: string; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
@@ -66,6 +66,7 @@ function Icon({ d, size = 22 }: { d: string; size?: number }) {
 
 export default function Header() {
   const path = usePathname();
+  const ANNOUNCEMENTS = useSiteConfig().announcements.filter(Boolean);
   const router = useRouter();
   const { count, lastAdded } = useCart();
   const [menu, setMenu] = useState(false);
@@ -76,7 +77,7 @@ export default function Header() {
   const inHabit = path.startsWith("/habit");
 
   useEffect(() => {
-    const t = setInterval(() => setAnn((a) => (a + 1) % ANNOUNCEMENTS.length), 4000);
+    const t = setInterval(() => setAnn((a) => a + 1), 4000);
     return () => clearInterval(t);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -104,8 +105,8 @@ export default function Header() {
   return (
     <header className="hdr">
       <div className="ann" aria-live="polite">
-        <span className="ann-wide">{ANNOUNCEMENTS.slice(0, 3).join("  ·  ")}  ·  Envíos a todo el país</span>
-        <span className="ann-narrow">{ANNOUNCEMENTS[ann]}</span>
+        <span className="ann-wide">{ANNOUNCEMENTS.slice(0, 4).join("  ·  ")}</span>
+        <span className="ann-narrow">{ANNOUNCEMENTS[ann % Math.max(1, ANNOUNCEMENTS.length)]}</span>
       </div>
       <div className="wrap hdr-bar">
         <button className="iconbtn only-mobile" aria-label="Abrir menú" aria-expanded={menu} onClick={() => setMenu(true)}>

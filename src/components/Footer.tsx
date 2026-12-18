@@ -45,6 +45,7 @@ export default function Footer() {
       <div className="wrap ftr-legal">
         <span>© {2026} Lino Jaz. Todos los derechos reservados.</span>
         <div className="row" style={{ gap: 18 }}>
+          <Link href="/admin">Administrar tienda</Link>
           <Link href="/pagina/arrepentimiento">Botón de arrepentimiento</Link>
           <a href="https://www.argentina.gob.ar/produccion/defensadelconsumidor/formulario" target="_blank" rel="noreferrer">Defensa de las y los consumidores. Para reclamos ingresá acá</a>
         </div>
